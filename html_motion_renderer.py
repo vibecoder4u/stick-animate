@@ -59,7 +59,7 @@ def render(script, output, fps=None):
         with sync_playwright() as p:
             browser=p.chromium.launch(headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
             page=browser.new_page(viewport={"width":1280,"height":720},device_scale_factor=1)
-            page.goto(html_path.as_uri(),wait_until="networkidle")
+            page.goto(html_path.resolve().as_uri(),wait_until="networkidle")
             for i in range(count):
                 page.evaluate("(t)=>window.renderAt(t)",i/plan["fps"])
                 page.screenshot(path=str(frames/("frame-%06d.png"%i)))
