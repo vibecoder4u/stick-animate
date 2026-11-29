@@ -85,7 +85,7 @@ def plan_scene_audio(script: dict[str, Any]) -> list[dict[str, Any]]:
             cues.append({"event": "rain", "start": start, "duration": end-start,
                          "evidence": f"environment={environment}; weather={scene.get('weather', 'unspecified')}", "source": "scene_environment"})
         # Wind is allowed only for an explicitly exposed outdoor environment.
-        if environment in ("street", "forest") and scene.get("weather") == "wind":
+        if environment in ("street", "forest", "rooftop", "roof_garden") and scene.get("weather") == "wind":
             cues.append({"event": "wind", "start": start, "duration": end-start,
                          "evidence": "outdoor environment with weather=wind",
                          "source": "scene_environment"})
