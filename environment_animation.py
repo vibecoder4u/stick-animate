@@ -72,6 +72,22 @@ def animate_environment(image: Image.Image, kind: str, scene: dict[str, Any], t:
                 y=600+(i%2)*34
                 d.rounded_rectangle((x,y,x+42,y+13),radius=5,fill=(255,190,104,150))
                 d.line((x-8,y+7,x+48,y+7),fill=(115,222,238,90),width=2)
+        if kind in {"rooftop", "roof_garden"}:
+            # Wind-driven leaf flutter in the raised beds; each stem has a
+            # different phase so the garden does not move as one rigid sheet.
+            for i in range(9):
+                x = 92 + i*30
+                sway = math.sin(t*2.0 + i*0.83) * (5 + (i%3)*2)
+                y = 455 + (i%2)*10
+                d.line((x, y+22, x+sway, y-8), fill=(82,184,105,210), width=4)
+                d.ellipse((x+sway-11, y-19, x+sway+12, y+1), fill=(91,192,105,215))
+            # Small wind streaks around the collector signal gusts without
+            # obscuring the character or the mechanical silhouette.
+            if scene.get("weather") == "wind":
+                for i in range(8):
+                    x = (i*173 + int(t*105)) % (W+100) - 50
+                    y = 270 + (i*47)%250
+                    d.arc((x, y, x+55, y+14), 185, 345, fill=(210,231,225,105), width=2)
         return Image.alpha_composite(image.convert("RGBA"),layer).convert("RGB")
     if kind not in {"beach", "ocean", "sea", "underwater"}:
         return image
