@@ -6,6 +6,7 @@ Groq can replace plan_scene_audio later. The contract is a list of timestamped,
 evidence-backed cues; the renderer never guesses a sound from narration alone.
 """
 import math
+import os
 import random
 import struct
 import wave
