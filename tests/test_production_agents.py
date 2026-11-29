@@ -28,6 +28,11 @@ class ProductionAgentTests(unittest.TestCase):
         _validate_plan(plan)
         self.assertEqual(plan["size"], [1280, 720])
 
+    def test_string_canvas_size_is_normalized(self):
+        plan = {"size": "1280x720", "scenes": [{"start": 0, "end": 2}]}
+        _validate_plan(plan)
+        self.assertEqual(plan["size"], [1280, 720])
+
     def test_invalid_canvas_size_is_rejected(self):
         plan = {"size": {"width": "width", "height": "height"},
                 "scenes": [{"start": 0, "end": 2}]}
