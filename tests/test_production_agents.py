@@ -1,9 +1,17 @@
 import unittest
 from unittest.mock import patch
 from production_agents import _validate_plan, design_production
-from agent_runtime import FreeLLM
+from agent_runtime import FreeLLM, AgentUnavailable
 
 class ProductionAgentTests(unittest.TestCase):
+    def test_required_ai_mode_refuses_deterministic_fallback(self):
+        class MissingKeyLLM:
+            available = False
+
+        with patch.dict("os.environ", {"STICK_ANIMATE_REQUIRE_AI": "1"}):
+            with self.assertRaisesRegex(AgentUnavailable, "AI planning is required"):
+                design_production("A completely new story about a lighthouse.", llm=MissingKeyLLM())
+
     def test_free_mode_generates_script_specific_multiple_scenes(self):
         story = ("A girl discovers a fossil in a desert cave. "
                  "She climbs a narrow staircase into a museum. "
