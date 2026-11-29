@@ -140,8 +140,8 @@ def classify_beat(text: str, index: int, total: int) -> dict[str, str]:
 def _single_gender_protagonist(script: str, scenes: list[dict[str, Any]]) -> str | None:
     """Preserve one clearly gendered lead when the AI planner drifts between cast IDs."""
     text = str(script or "").lower()
-    female = len(re.findall(r"\\b(?:she|her|hers)\\b", text))
-    male = len(re.findall(r"\\b(?:he|him|his)\\b", text))
+    female = len(re.findall(r"\b(?:she|her|hers)\b", text))
+    male = len(re.findall(r"\b(?:he|him|his)\b", text))
     # Only normalize single-actor scenes; multi-character scenes keep the AI cast.
     if female >= 2 and male == 0 and all(
         len(([scene["actor"]] if isinstance(scene.get("actor"), dict) else []) +
@@ -151,7 +151,7 @@ def _single_gender_protagonist(script: str, scenes: list[dict[str, Any]]) -> str
         return "woman_1"
     if male >= 2 and female == 0 and all(
         len(([scene["actor"]] if isinstance(scene.get("actor"), dict) else []) +
-            [a for a in scene.get("actors", []) if isinstance(a, dict)]) <= 1
+            [a for a in (scene.get("actors") or []) if isinstance(a, dict)]) <= 1
         for scene in scenes
     ):
         return "man_1"
@@ -172,10 +172,10 @@ def _scene_environment(scene: dict[str, Any], script: str, previous: str | None)
         return "clocktower"
     if any(term in description for term in city_terms):
         return "city"
-    if current in ("street", "corridor") and previous in ("city", "rooftop", "clocktower"):
-        return previous
     if current == "street" and any(term in str(script).lower() for term in ("nova city", "skyline", "neon city")):
         return "city"
+    if current in ("street", "corridor") and previous in ("city", "clocktower"):
+        return previous
     return current
 
 
