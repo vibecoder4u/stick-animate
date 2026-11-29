@@ -49,6 +49,10 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
 
+      - name: Install Chromium for browser renderer
+        if: github.ref == 'refs/heads/experiment/story-video-render'
+        run: python -m playwright install chromium
+
       - name: Run engine tests
         run: python -m unittest discover -s tests -v
 
@@ -166,7 +170,7 @@ jobs:
         env:
           STICK_ANIMATE_OFFLINE_AUDIO: "1"
         run: |
-          python stick_animate.py --script output/why-replies-feel-slow-scene-plan.json --output output/why-replies-feel-slow.mp4
+          python browser_scene_renderer.py --script output/why-replies-feel-slow-scene-plan.json --output output/why-replies-feel-slow.mp4
           test -s output/why-replies-feel-slow.mp4
           ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,r_frame_rate -of json output/why-replies-feel-slow.mp4
 
