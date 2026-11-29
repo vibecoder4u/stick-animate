@@ -39,7 +39,9 @@ def load_plan(path):
     end=0.0
     for i,s in enumerate(data["scenes"]):
         start,stop=float(s["start"]),float(s["end"])
-        if start<end-.001 or stop<=start or stop>data["duration"]+.001: raise ValueError("Invalid scene timing at index "+str(i))
+        # Scenes must form one continuous timeline: no overlaps and no silent gaps.
+        if abs(start-end)>.001 or stop<=start or stop>data["duration"]+.001:
+            raise ValueError("Invalid scene timing or timeline gap at index "+str(i))
         end=stop
     if abs(end-data["duration"])>.02: raise ValueError("Scenes must cover full duration")
     return data
