@@ -90,9 +90,9 @@ jobs:
       - name: Prepare Little Cloud Collector story input
         if: github.event_name == 'push' && github.ref == 'refs/heads/feature/opentoonz-native-pipeline'
         run: |
-          test -s scripts/little-cloud-collector.txt
+          test -s scripts/the-little-cloud-collector.txt
           mkdir -p output
-          cp scripts/little-cloud-collector.txt input-story.txt
+          cp scripts/the-little-cloud-collector.txt input-story.txt
 
       - name: Plan Little Cloud Collector animation with Groq
         if: github.event_name == 'push' && github.ref == 'refs/heads/feature/opentoonz-native-pipeline'
