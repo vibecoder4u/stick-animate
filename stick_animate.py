@@ -255,6 +255,25 @@ def gradient_background(kind: str) -> Image.Image:
         draw.rectangle((930,405,1180,520),fill=(22,61,69),outline=(118,190,190),width=5)
         draw.polygon([(915,408),(1055,330),(1195,408)],fill=(37,83,88),outline=(118,190,190))
         return image
+    if kind in ("clocktower", "clock_tower", "mechanical_room"):
+        # Warm, monumental clockwork chamber: brass gears, a pendulum and tall windows.
+        for y in range(H):
+            p=y/H
+            draw.line((0,y,W,y),fill=(int(28+12*p),int(32+10*p),int(42+7*p)))
+        draw.rectangle((0,95,W,545),fill=(31,39,48),outline=(111,92,64),width=8)
+        for x in (110,1170):
+            draw.rectangle((x-65,145,x+65,440),fill=(24,55,76),outline=(176,139,81),width=8)
+            draw.line((x,150,x,435),fill=(124,165,177),width=4)
+            draw.line((x-60,295,x+60,295),fill=(124,165,177),width=4)
+        for cx,cy,r in ((390,310,145),(785,245,105),(1000,430,78)):
+            draw.ellipse((cx-r,cy-r,cx+r,cy+r),outline=(188,143,72),width=18)
+            draw.ellipse((cx-r*.34,cy-r*.34,cx+r*.34,cy+r*.34),outline=(188,143,72),width=12)
+            draw.ellipse((cx-13,cy-13,cx+13,cy+13),fill=(212,172,94))
+        draw.line((640,70,640,520),fill=(170,134,78),width=8)
+        draw.ellipse((610,490,670,550),fill=(202,161,87),outline=(79,61,39),width=5)
+        draw.rectangle((0,545,W,H),fill=(18,22,28))
+        draw.polygon([(0,560),(W,560),(W,720),(0,720)],fill=(28,31,36))
+        return image
     # Dedicated warm story locations (illustrated reusable plates, no generic corridor fallback).
     if kind in ("bedroom", "home", "living_room", "house"):
         draw.rectangle((0,105,W,525),fill=(220,203,177)); draw.rectangle((0,525,W,H),fill=(142,104,76))
@@ -567,13 +586,38 @@ def draw_caption(image: Image.Image, text: str, subtext: str = "") -> None:
     if not text:
         return
     d = ImageDraw.Draw(image)
-    f = font(30, True)
+    f = font(27, True)
     sf = font(17, False)
-    # restrained editorial caption, not a full-screen template card
-    d.rounded_rectangle((68, 54, 760, 139 if subtext else 112), radius=10, fill=(4, 8, 15))
-    d.text((92, 69), text, font=f, fill=(237, 242, 247), stroke_width=1, stroke_fill=(3, 5, 9))
+    max_text_width = 1080
+    lines: list[str] = []
+    current = ""
+    for word in str(text).split():
+        candidate = (current + " " + word).strip()
+        if current and d.textbbox((0, 0), candidate, font=f)[2] > max_text_width:
+            lines.append(current)
+            current = word
+        else:
+            current = candidate
+    if current:
+        lines.append(current)
+    if len(lines) > 2:
+        lines = lines[:2]
+        last = lines[1]
+        while last and d.textbbox((0, 0), last + "…", font=f)[2] > max_text_width:
+            last = last.rsplit(" ", 1)[0] if " " in last else last[:-1]
+        lines[1] = last.rstrip(" ,;:") + "…"
+    line_height = 35
+    box_x, box_y = 48, 42
+    box_h = 22 + len(lines) * line_height + (27 if subtext else 0)
+    box_w = min(W - 96, max(600, max(d.textbbox((0, 0), line, font=f)[2] for line in lines) + 48))
+    d.rounded_rectangle((box_x, box_y, box_x + box_w, box_y + box_h),
+                        radius=10, fill=(4, 8, 15, 238))
+    for index, line in enumerate(lines):
+        d.text((box_x + 24, box_y + 10 + index * line_height), line, font=f,
+               fill=(237, 242, 247), stroke_width=1, stroke_fill=(3, 5, 9))
     if subtext:
-        d.text((94, 111), subtext, font=sf, fill=(151, 190, 205))
+        d.text((box_x + 25, box_y + 10 + len(lines) * line_height), subtext,
+               font=sf, fill=(151, 190, 205))
 
 
 def paint_environment_details(image: Image.Image, kind: str, t: float, opening: float = 0.0) -> None:
@@ -763,7 +807,7 @@ def make_frame(script: dict[str, Any], scene: dict[str, Any], local_t: float, gl
     if kind not in ("platform", "service_gate", "tunnel", "exit", "trackside", "forest", "road",
                     "laboratory", "bedroom", "home", "living_room", "house", "classroom",
                     "school", "office", "workplace", "park", "garden", "beach", "ocean",
-                    "sea", "underwater", "city", "skyline", "rooftop", "roof_garden"):
+                    "sea", "underwater", "city", "skyline", "rooftop", "roof_garden", "clocktower", "clock_tower", "mechanical_room"):
         d.polygon([(640, 130), (930, 130), (1120, 530), (430, 530)], fill=(40, 55, 72))
         d.line((640, 130, 430, 530), fill=(49, 65, 82), width=2)
         d.line((930, 130, 1120, 530), fill=(49, 65, 82), width=2)
