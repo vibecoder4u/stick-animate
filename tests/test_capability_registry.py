@@ -5,8 +5,9 @@ class CapabilityRegistryTests(unittest.TestCase):
     def test_environment_capabilities_are_honest(self):
         profile = capability_profile()
         self.assertEqual(profile["environments"]["animated_backgrounds"],
-                         ["beach", "ocean", "sea", "underwater"])
+                         ["beach", "ocean", "sea", "underwater", "city", "skyline", "rooftop", "roof_garden"])
         self.assertIn("forest", profile["environments"]["base_plate_only"])
+        self.assertNotIn("city", profile["environments"]["base_plate_only"])
 
     def test_renderer_features_are_exposed(self):
         profile = capability_profile()
