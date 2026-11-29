@@ -35,3 +35,10 @@ The engine is still under active development; a successful render verifies the p
 ## Scene-plan timing
 
 AI scene timestamps are normalized to the requested duration when the model's start/end drift is small (up to 10% or one second). Large timeline mismatches and overlapping scenes remain validation errors.
+
+
+## Nova City production experiment
+
+The `feature/opentoonz-native-pipeline` branch contains a fresh script-led production experiment, **The City That Forgot to Sleep**. Its workflow requires a real Groq plan (no deterministic fallback), then runs local continuity, environment and camera specialists before rendering one 1280×720 MP4 with Andrew Neural narration.
+
+Reusable scene environments include a neon city skyline, rooftop garden and animated clocktower interior. The local specialists normalize the AI-authored scene descriptions into these available sets, preserve a single clearly gendered protagonist across single-actor shots, carry the frozen-time state, and add evidence-backed clock-strike sound cues. This is a procedural 2D/2.5D render; OpenToonz rig authoring/import is still a separate integration step and is not claimed as part of this experiment.
