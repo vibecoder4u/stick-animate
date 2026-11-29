@@ -82,23 +82,32 @@ jobs:
             echo "To create a video: open **Actions → Render Stick Animate demo → Run workflow**, paste your story and set the title. Automatic story-led timing is the default."
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Render 32-second character, sticker and animated-chart proof
+      - name: Render long-form procrastination animation with Andrew Neural voice
         if: github.event_name == 'push' && github.ref == 'refs/heads/feature/2-5d-camera-environments'
         env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GROQ_MODEL: openai/gpt-oss-120b
+          STICK_ANIMATE_VOICE: en-US-AndrewNeural
           STICK_ANIMATE_OFFLINE_AUDIO: "1"
         run: |
-          python stick_animate.py --script demo/one-percent-habits-chart-proof.json --output output/one-percent-habits-chart-proof.mp4
-          test -s output/one-percent-habits-chart-proof.mp4
-          ffprobe -v error -show_entries format=duration,size -show_entries stream=codec_name,width,height,r_frame_rate -of json output/one-percent-habits-chart-proof.mp4
+          python stick_animate.py --story-file demo/hidden-psychology-procrastination.txt --duration-mode auto --title "The Hidden Psychology of Procrastination" --output output/hidden-psychology-procrastination.mp4
+          test -s output/hidden-psychology-procrastination.mp4
+          ffprobe -v error -show_entries format=duration,size -show_entries stream=codec_name,width,height,r_frame_rate -of json output/hidden-psychology-procrastination.mp4
+          ffprobe -v error -select_streams a:0 -show_entries stream=codec_name,sample_rate,channels -of json output/hidden-psychology-procrastination.mp4 > output/audio-stream.json
+          python -c 'import json; a=json.load(open("output/audio-stream.json")); assert a.get("streams"), "MP4 has no narration/audio stream"; print("Verified Andrew narration audio stream:", a["streams"][0])'
 
-      - name: Upload rendered 32-second chart animation and poster
+      - name: Upload long-form Andrew narration video and production files
         if: github.event_name == 'push' && github.ref == 'refs/heads/feature/2-5d-camera-environments'
         uses: actions/upload-artifact@v4
         with:
-          name: stick-animate-chart-story-proof-${{ github.run_number }}
+          name: stick-animate-procrastination-andrew-${{ github.run_number }}
           path: |
-            output/one-percent-habits-chart-proof.mp4
-            output/one-percent-habits-chart-proof-poster.png
+            output/hidden-psychology-procrastination.mp4
+            output/hidden-psychology-procrastination-poster.png
+            output/hidden-psychology-procrastination-scene-plan.json
+            output/audio-cues.json
+            output/audio-stream.json
+            output/scene-understanding.json
           if-no-files-found: error
           retention-days: 30
 
