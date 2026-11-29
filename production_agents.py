@@ -61,7 +61,7 @@ def _validate_plan(plan: dict[str, Any], duration: float | None = None, fps: int
     if isinstance(raw_size, dict):
         raw_size = [raw_size.get("width", 1280), raw_size.get("height", 720)]
     elif isinstance(raw_size, str):
-        match = re.fullmatch(r"\\s*(\\d{3,5})\\s*[x×,]\\s*(\\d{3,5})\\s*", raw_size)
+        match = re.fullmatch(r"\s*(\d{3,5})\s*[x×,]\s*(\d{3,5})\s*", raw_size)
         if match:
             raw_size = [match.group(1), match.group(2)]
         elif raw_size.strip().lower() in {"hd", "16:9", "landscape"}:
