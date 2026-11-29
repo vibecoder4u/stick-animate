@@ -162,7 +162,7 @@ def _scene_environment(scene: dict[str, Any], script: str, previous: str | None)
     """Map the AI's shot description to the closest available reusable environment."""
     current = str(scene.get("environment", "corridor")).lower()
     description = " ".join(str(scene.get(key, "")) for key in
-                           ("description", "caption", "narration", "voiceover")).lower()
+                           ("description", "caption")).lower()
     rooftop_terms = ("rooftop", "roof garden", "roof", "garden", "planter", "plants", "terrace")
     clockwork_terms = ("gears", "gear", "mechanism", "heavy wheel", "clockwork", "metallic chime", "clock gave")
     city_terms = ("nova city", "city", "skyline", "neon", "traffic", "taxi", "fountain", "avenue")
@@ -195,9 +195,9 @@ def _normalise_story_assets(plan: dict[str, Any], script: str) -> None:
         if isinstance(shot_design, dict):
             shot_design["location"] = environment
 
-        if any(term in description for term in ("stopped", "froze", "frozen", "fell silent", "nothing happened")):
+        if any(term in description for term in ("stopped", "froze", "frozen", "freezes", "fell silent", "nothing happened")):
             time_frozen = True
-        if any(term in description for term in ("hands moved", "lights rippled", "began to breathe", "started moving")):
+        if any(term in description for term in ("hands moved", "hands begin to move", "metallic chime", "clock emits", "clock gave", "lights rippled", "fountain crashed", "began to breathe", "started moving")):
             time_frozen = False
         if environment in ("city", "rooftop"):
             scene["time_frozen"] = time_frozen
@@ -216,6 +216,19 @@ def _normalise_story_assets(plan: dict[str, Any], script: str) -> None:
                 # hair and proportions rather than preserving contradictory AI overrides.
                 for key in ("wardrobe", "hair", "scale", "accent_rgb", "accessories"):
                     actor.pop(key, None)
+            for actor in actors:
+                for keyframe in actor.get("keyframes") or []:
+                    if not isinstance(keyframe, dict):
+                        continue
+                    for axis, extent in (("x", 1280.0), ("y", 720.0)):
+                        if axis not in keyframe:
+                            continue
+                        try:
+                            value = float(keyframe[axis])
+                        except (TypeError, ValueError):
+                            continue
+                        if abs(value) <= 1.5:
+                            keyframe[axis] = round(value * extent, 2)
 
         if any(term in description for term in ("metallic chime", "clock gave", "clock struck", "metal clang")):
             duration = max(0.1, float(scene.get("end", 0)) - float(scene.get("start", 0)))
