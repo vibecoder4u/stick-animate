@@ -85,7 +85,8 @@ jobs:
       - name: Render cinematic short story with Andrew Neural voice
         if: github.event_name == 'push' && github.ref == 'refs/heads/feature/2-5d-camera-environments'
         env:
-          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          # Use the local script-specific storyboard fallback for this reliability render.
+          GROQ_API_KEY: ""
           GROQ_MODEL: openai/gpt-oss-120b
           GROQ_MAX_COMPLETION_TOKENS: "2500"
           GROQ_SAFE_TPM: "9000"
