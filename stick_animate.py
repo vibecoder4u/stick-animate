@@ -695,6 +695,35 @@ def paint_environment_details(image: Image.Image, kind: str, t: float, opening: 
             d.line((xx+8, 225, xx+8, 380), fill=(69, 130, 158, 100), width=2)
         d.polygon([(130, 485), (1150, 485), (1210, 565), (70, 565)], fill=(31, 57, 75, 220))
         d.line((110, 485, 1170, 485), fill=(122, 175, 194, 210), width=5)
+    elif kind in ("rooftop", "roof_garden"):
+        # Story-specific rooftop cloud collector: a wind rotor, mesh condenser,
+        # copper coil and transparent catch jar. The rotor turns continuously.
+        mast_x, mast_y = 500, 350
+        d.line((mast_x, mast_y, mast_x, 560), fill=(92, 111, 120, 235), width=9)
+        d.line((mast_x-46, 560, mast_x+46, 560), fill=(73, 88, 82, 230), width=8)
+        d.ellipse((mast_x-15, mast_y-15, mast_x+15, mast_y+15), fill=(225, 188, 112, 255), outline=(48, 58, 62, 255), width=3)
+        angle = t * 3.1
+        for blade in range(3):
+            a = angle + blade * math.tau / 3
+            tip = (mast_x + math.cos(a)*76, mast_y + math.sin(a)*76)
+            side = (mast_x + math.cos(a+1.2)*13, mast_y + math.sin(a+1.2)*13)
+            other = (mast_x + math.cos(a-1.2)*13, mast_y + math.sin(a-1.2)*13)
+            d.polygon([(mast_x, mast_y), side, tip, other], fill=(194, 218, 219, 235), outline=(61, 103, 117, 255))
+        # Condenser mesh and copper serpentine pipe.
+        d.polygon([(555, 405), (720, 405), (690, 475), (575, 475)], fill=(108, 157, 161, 75), outline=(174, 208, 197, 220))
+        for x in range(570, 710, 18):
+            d.line((x, 410, x-22, 470), fill=(180, 215, 205, 100), width=2)
+        d.line([(575, 477), (600, 488), (590, 503), (625, 515), (615, 530), (650, 540)],
+               fill=(203, 139, 76, 245), width=7)
+        # Catch jar gradually fills during the story; the water glints in sunlight.
+        d.rounded_rectangle((640, 525, 705, 610), radius=10, fill=(117, 176, 187, 80), outline=(199, 222, 216, 230), width=4)
+        fill_top = 600 - min(48, int(max(0.0, t) * 0.75))
+        d.rectangle((646, fill_top, 699, 604), fill=(65, 174, 194, 155))
+        for drop in range(5):
+            phase = (t*1.6 + drop*0.37) % 1.0
+            dy = 482 + phase*37
+            dx = 630 + math.sin(t*2.1 + drop)*5
+            d.ellipse((dx-3, dy-5, dx+3, dy+5), fill=(183, 235, 239, 225))
     elif kind == "forest":
         for i in range(13):
             x = (i*113 + 25) % W
