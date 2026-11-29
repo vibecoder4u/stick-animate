@@ -1,0 +1,18 @@
+import json, unittest
+from pathlib import Path
+from html_motion_renderer import load_plan, TEMPLATE
+
+ROOT=Path(__file__).resolve().parent
+class HtmlMotionTests(unittest.TestCase):
+ def test_demo_plan_and_browser_timeline(self):
+  p=load_plan(ROOT/"fixtures"/"html_motion_attention_trap.json")
+  self.assertEqual(p["fps"],30)
+  self.assertIn("window.renderAt",TEMPLATE)
+  self.assertEqual(len(p["scenes"]),4)
+ def test_rejects_timeline_gap(self):
+  f=ROOT/"fixtures"/"_invalid_temp.json"
+  f.write_text(json.dumps({"duration":4,"fps":30,"scenes":[{"start":0,"end":1},{"start":2,"end":4}]}))
+  try:
+   with self.assertRaises(ValueError): load_plan(f)
+  finally: f.unlink(missing_ok=True)
+if __name__=="__main__": unittest.main()
