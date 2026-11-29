@@ -42,9 +42,26 @@ def apply_camera(image: Image.Image, scene: dict[str, Any], progress: float) -> 
             focus_y = float(left.get("y", 610)) + (float(right.get("y", 610))-float(left.get("y", 610)))*p - 90
     fx = float(focus_x if focus_x is not None else 640)
     fy = float(focus_y if focus_y is not None else 360)
-    # Pan values remain compatible with the older normalized camera field.
-    pan_x = float(camera.get("pan", 0.0)) * W * 0.5 + float(camera.get("pan_x", 0.0))
-    pan_y = float(camera.get("pan_y", 0.0))
+    # Accept scalar horizontal pan as well as AI-authored [x,y] or {x,y}
+    # vectors. Normalize malformed optional camera values instead of failing a render.
+    def number(value: Any, default: float = 0.0) -> float:
+        try:
+            return float(value)
+        except (TypeError, ValueError):
+            return default
+
+    raw_pan = camera.get("pan", 0.0)
+    if isinstance(raw_pan, dict):
+        pan_x = number(raw_pan.get("x", raw_pan.get("horizontal", 0.0))) * W * 0.5
+        pan_y = number(raw_pan.get("y", raw_pan.get("vertical", 0.0))) * H * 0.5
+    elif isinstance(raw_pan, (list, tuple)):
+        pan_x = number(raw_pan[0]) * W * 0.5 if len(raw_pan) > 0 else 0.0
+        pan_y = number(raw_pan[1]) * H * 0.5 if len(raw_pan) > 1 else 0.0
+    else:
+        pan_x = number(raw_pan) * W * 0.5
+        pan_y = 0.0
+    pan_x += number(camera.get("pan_x", 0.0))
+    pan_y += number(camera.get("pan_y", 0.0))
     if zoom <= 1.0001 and abs(pan_x) < 0.1 and abs(pan_y) < 0.1:
         return image
     nw, nh = max(W, int(W*zoom)), max(H, int(H*zoom))
