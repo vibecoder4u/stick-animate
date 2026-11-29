@@ -10,7 +10,7 @@ ANIMATED_ENVIRONMENTS = ("beach", "ocean", "sea", "underwater", "city", "skyline
 BASE_PLATE_ENVIRONMENTS = ("forest", "jungle", "river", "platform", "service_gate",
                            "tunnel", "trackside", "exit", "stairwell", "street",
                            "rainroom", "corridor", "ship", "desert", "cave",
-                           "city", "laboratory", "castle", "mountain", "space")
+                           "laboratory", "castle", "mountain", "space")
 MOTION_ACTIONS = ("idle", "walk", "run", "jump", "fly", "swim", "push", "reach",
                   "pick_up", "look_back", "listen", "stumble", "fear")
 CAMERA_FEATURES = ("zoom", "pan", "subject_tracking", "camera_keyframes", "roll", "shake")
@@ -34,7 +34,7 @@ def capability_profile() -> dict[str, Any]:
         "camera": list(CAMERA_FEATURES), "timeline": list(TIMELINE_FEATURES),
         "transitions": list(TRANSITIONS),
         "limitations": [
-            "Only beach/ocean/sea/underwater have dedicated animated environmental layers.",
+            "Beach/ocean/underwater and city/rooftop scenes have dedicated animated environmental layers.",
             "Character rigs are procedural 2D drawings, not full skeletal or 3D rigs.",
             "Charts are frame-synchronised Pillow vector overlays; browser-based HTML/SVG rendering is a future frontend option."
             "Only the eight approved human identities are in the default cast; animals and other special characters require user approval and asset creation.",
