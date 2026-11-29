@@ -82,38 +82,7 @@ jobs:
             echo "To create a video: open **Actions → Render Stick Animate demo → Run workflow**, paste your story and set the title. Automatic story-led timing is the default."
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Render cinematic short story with Andrew Neural voice
-        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/2-5d-camera-environments'
-        env:
-          # Use the local script-specific storyboard fallback for this reliability render.
-          GROQ_API_KEY: ""
-          GROQ_MODEL: openai/gpt-oss-120b
-          GROQ_MAX_COMPLETION_TOKENS: "2500"
-          GROQ_SAFE_TPM: "9000"
-          STICK_ANIMATE_VOICE: en-US-AndrewNeural
-          STICK_ANIMATE_OFFLINE_AUDIO: "1"
-        run: |
-          python stick_animate.py --story-file demo/the-last-minute.txt --duration-mode auto --title "The Last Minute" --output output/the-last-minute.mp4
-          test -s output/the-last-minute.mp4
-          ffprobe -v error -show_entries format=duration,size -show_entries stream=codec_name,width,height,r_frame_rate -of json output/the-last-minute.mp4
-          ffprobe -v error -select_streams a:0 -show_entries stream=codec_name,sample_rate,channels -of json output/the-last-minute.mp4 > output/audio-stream.json
-          python -c 'import json; a=json.load(open("output/audio-stream.json")); assert a.get("streams"), "MP4 has no narration/audio stream"; print("Verified Andrew narration audio stream:", a["streams"][0])'
-
-      - name: Upload The Last Minute animation and production files
-        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/2-5d-camera-environments'
-        uses: actions/upload-artifact@v4
-        with:
-          name: stick-animate-the-last-minute-${{ github.run_number }}
-          path: |
-            output/the-last-minute.mp4
-            output/the-last-minute-poster.png
-            output/the-last-minute-scene-plan.json
-            output/audio-cues.json
-            output/audio-stream.json
-            output/scene-understanding.json
-          if-no-files-found: error
-          retention-days: 30
-
+      # Pushes run tests only. A video must be explicitly requested with a fresh script.
       - name: Prepare story input
         if: github.event_name == 'workflow_dispatch'
         env:
@@ -127,6 +96,7 @@ jobs:
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           GROQ_MODEL: openai/gpt-oss-120b
+          STICK_ANIMATE_REQUIRE_AI: "1"
           VIDEO_TITLE: ${{ inputs.title || 'THE EMPTY PLATFORM' }}
         run: python stick_animate.py --story-file input-story.txt --duration-mode auto --title "$VIDEO_TITLE" --output output/animated-story.mp4 --validate-only
 
