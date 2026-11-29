@@ -1,0 +1,10 @@
+{
+  "title":"Why Your Brain Thinks Everyone Is Watching You",
+  "duration":16,"fps":30,
+  "scenes":[
+    {"start":0,"end":4,"section":"THE SPOTLIGHT EFFECT","headline":"It feels like every eye is on you.","caption":"You walk into a room… and suddenly become hyper-aware of yourself.","description":"A person stands under a spotlight while an audience watches.","visual":{"type":"spotlight"}},
+    {"start":4,"end":8,"section":"YOUR BRAIN'S GUESS","headline":"Your mind turns attention into a spotlight.","caption":"A tiny mistake can feel enormous when you imagine everyone noticed it.","description":"Eyes float around a person on stage.","visual":{"type":"stage"}},
+    {"start":8,"end":12,"section":"THE REALITY CHECK","headline":"Most people are busy thinking about themselves.","caption":"They are replaying their own conversations, worries and awkward moments.","description":"Compare imagined attention with what is really happening.","visual":{"type":"split"}},
+    {"start":12,"end":16,"section":"THE TAKEAWAY","headline":"You are not the centre of everyone else's world.","caption":"The spotlight feels real. But it is usually much smaller than you think.","description":"An animated rising graph explains perceived attention.","visual":{"type":"graph"}}
+  ]
+}
