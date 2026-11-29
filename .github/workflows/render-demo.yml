@@ -2,7 +2,7 @@ name: Render Stick Animate demo
 
 on:
   push:
-    branches: [main, feature/2-5d-camera-environments]
+    branches: [main, feature/2-5d-camera-environments, feature/opentoonz-native-pipeline]
   pull_request:
     branches: [main]
   workflow_dispatch:
