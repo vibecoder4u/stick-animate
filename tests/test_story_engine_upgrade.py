@@ -21,4 +21,11 @@ class StoryEngineUpgradeTests(unittest.TestCase):
             backgrounds.append(im)
         # Compare whole plates; a shared pixel in the gradient base is not meaningful.
         self.assertIsNotNone(ImageChops.difference(backgrounds[0],backgrounds[1]).getbbox())
+    def test_city_rooftop_and_clocktower_are_distinct_environments(self):
+        city=stick_animate.gradient_background('city')
+        rooftop=stick_animate.gradient_background('rooftop')
+        clocktower=stick_animate.gradient_background('clocktower')
+        self.assertEqual(city.size,(1280,720))
+        self.assertIsNotNone(ImageChops.difference(city,rooftop).getbbox())
+        self.assertIsNotNone(ImageChops.difference(rooftop,clocktower).getbbox())
 if __name__=='__main__': unittest.main()
