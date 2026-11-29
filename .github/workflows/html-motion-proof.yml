@@ -1,5 +1,7 @@
 name: HTML Motion Studio proof
 on:
+  push:
+    branches: [experiment/html-motion-studio]
   workflow_dispatch:
   pull_request:
     branches: [main]
@@ -25,7 +27,7 @@ jobs:
       - name: Run existing and HTML renderer tests
         run: |
           python -m unittest discover -s tests -v
-          python -m unittest tests/test_html_motion_renderer.py -v
+          python -m unittest discover -s tests -p test_html_motion_renderer.py -v
       - name: Render HTML psychology animation
         run: |
           python html_motion_renderer.py --script tests/fixtures/html_motion_attention_trap.json --output output/html-motion-attention-trap.mp4
