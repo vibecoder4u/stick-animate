@@ -132,7 +132,7 @@ def _validate_plan(plan: dict[str, Any], duration: float | None = None, fps: int
                 for scene in scenes:
                     original_span = max(0.5, float(scene["end"]) - float(scene["start"]))
                     spoken_words = len(re.findall(r"[a-z0-9']+", scene.get("narration", "").lower()))
-                    speech_span = spoken_words / 2.67 + (0.65 if spoken_words else 0.0)
+                    speech_span = spoken_words / 2.67 + (0.1 if spoken_words else 0.0)
                     scene_span = max(original_span, speech_span)
                     scene["start"] = round(cursor, 3)
                     cursor += scene_span
@@ -141,7 +141,7 @@ def _validate_plan(plan: dict[str, Any], duration: float | None = None, fps: int
             else:
                 spoken_duration = sum(
                     len(re.findall(r"[a-z0-9']+", scene.get("narration", "").lower())) / 2.67
-                    + (0.65 if scene.get("narration") else 0.0)
+                    + (0.1 if scene.get("narration") else 0.0)
                     for scene in scenes
                 )
                 if spoken_duration > float(plan["scenes"][-1]["end"]) + 0.5:
