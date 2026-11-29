@@ -97,6 +97,59 @@ def _validate_plan(plan: dict[str, Any], duration: float | None = None, fps: int
             "location": scene["environment"], "visual_focus": "primary_action",
             "primary_action": "story_specific_action", "lighting_mood": "story_motivated",
             "continuity_from_previous": "preserve_character_and_prop_continuity"})
+
+    # Keep the user's complete original script as the spoken narration. Distribute
+    # consecutive sentences over the AI-designed shots, then derive each shot's
+    # minimum duration from its spoken word count (about 160 wpm plus a small pause).
+    # This makes the edit voice-led instead of squeezing speech into arbitrary shot lengths.
+    if story:
+        sentences = [part.strip() for part in re.split(r"(?<=[.!?])\\s+", story.strip()) if part.strip()]
+        if sentences:
+            scenes = plan["scenes"]
+            weights = [max(0.25, float(scene["end"]) - float(scene["start"])) for scene in scenes]
+            total_weight = sum(weights)
+            total_words = sum(len(re.findall(r"[a-z0-9']+", sentence.lower())) for sentence in sentences)
+            sentence_index = 0
+            for i, scene in enumerate(scenes):
+                remaining_scenes = len(scenes) - i
+                target_words = total_words * weights[i] / total_weight
+                assigned: list[str] = []
+                assigned_words = 0
+                while sentence_index < len(sentences) - (remaining_scenes - 1):
+                    sentence = sentences[sentence_index]
+                    sentence_words = len(re.findall(r"[a-z0-9']+", sentence.lower()))
+                    if assigned and assigned_words >= target_words:
+                        break
+                    assigned.append(sentence)
+                    assigned_words += sentence_words
+                    sentence_index += 1
+                if i == len(scenes) - 1 and sentence_index < len(sentences):
+                    assigned.extend(sentences[sentence_index:])
+                    sentence_index = len(sentences)
+                scene["narration"] = " ".join(assigned)
+            if duration_mode == "auto":
+                cursor = 0.0
+                for scene in scenes:
+                    original_span = max(0.5, float(scene["end"]) - float(scene["start"]))
+                    spoken_words = len(re.findall(r"[a-z0-9']+", scene.get("narration", "").lower()))
+                    speech_span = spoken_words / 2.67 + (0.65 if spoken_words else 0.0)
+                    scene_span = max(original_span, speech_span)
+                    scene["start"] = round(cursor, 3)
+                    cursor += scene_span
+                    scene["end"] = round(cursor, 3)
+                plan["duration"] = round(cursor, 3)
+            else:
+                spoken_duration = sum(
+                    len(re.findall(r"[a-z0-9']+", scene.get("narration", "").lower())) / 2.67
+                    + (0.65 if scene.get("narration") else 0.0)
+                    for scene in scenes
+                )
+                if spoken_duration > float(plan["scenes"][-1]["end"]) + 0.5:
+                    raise ValueError(
+                        f"Strict duration is too short for complete narration: approximately "
+                        f"{spoken_duration:.1f}s of speech is needed."
+                    )
+
     natural_duration = round(float(plan["scenes"][-1]["end"]), 3)
     if duration_mode == "strict":
         if duration is None or duration <= 0:
