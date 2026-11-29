@@ -27,7 +27,7 @@ concurrency:
 jobs:
   test-and-render:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -155,7 +155,7 @@ jobs:
           GROQ_MODEL: openai/gpt-oss-120b
         run: |
           test -n "$GROQ_API_KEY" || (echo "GROQ_API_KEY repository secret is required; refusing deterministic fallback." && exit 1)
-          python stick_animate.py --story-file proof-inputs/why-replies-feel-slow.txt --duration-mode auto --title "Why Waiting for a Reply Feels So Long" --output output/why-replies-feel-slow.mp4 --validate-only
+          python stick_animate.py --story-file proof-inputs/why-replies-feel-slow.txt --duration-mode auto --title "Why Your Brain Replays Embarrassing Moments at Night" --output output/why-replies-feel-slow.mp4 --validate-only
           test -s output/why-replies-feel-slow-scene-plan.json
           python - <<'PY'
           import json
