@@ -110,6 +110,39 @@ class VisualStoryDirectorTests(unittest.TestCase):
         self.assertTrue(all(scene["actor"]["age_variant"] == "adult" for scene in scenes))
         self.assertEqual(scenes[3]["visual_events"][0]["type"], "metal_clang")
 
+    def test_ai_scene_order_and_narration_follow_script_beats(self):
+        script = ("Mira picked up the brass gear. The clock gave a metallic chime. "
+                  "She returned to her rooftop. Her garden glowed in the morning light.")
+        scenes = [
+            {"start": 0, "end": 2, "description": "Mira returns to her rooftop."},
+            {"start": 2, "end": 4, "description": "The clock emits a metallic chime."},
+            {"start": 4, "end": 6, "description": "Mira picks up the brass gear."},
+            {"start": 6, "end": 8, "description": "Her garden glows in the morning light."},
+        ]
+        plan = {"duration": 8, "scenes": scenes}
+        apply_visual_direction(plan, script)
+        descriptions = [scene["description"] for scene in plan["scenes"]]
+        self.assertIn("picks up", descriptions[0])
+        self.assertIn("chime", descriptions[1])
+        self.assertIn("rooftop", descriptions[2])
+        spoken = " ".join(scene["narration"] for scene in plan["scenes"])
+        for sentence in ("picked up the brass gear", "metallic chime", "returned to her rooftop", "garden glowed"):
+            self.assertIn(sentence, spoken.lower())
+
+    def test_normalized_ai_actor_coordinates_become_pixels(self):
+        script = "Mira is an inventor. She looks up at the clock. She reaches for a gear."
+        plan = {"scenes": [{
+            "start": 0, "end": 3, "description": "Mira reaches for a gear.",
+            "actors": [{"character_id": "man_1", "species": "human",
+                        "keyframes": [{"t": 0, "x": 0.5, "y": 0.75, "pose": "idle"},
+                                      {"t": 1, "x": 0.6, "y": 0.8, "pose": "idle"}]}]
+        }]}
+        apply_visual_direction(plan, script)
+        keys = plan["scenes"][0]["actors"][0]["keyframes"]
+        self.assertEqual(keys[0]["x"], 640)
+        self.assertEqual(keys[0]["y"], 540)
+        self.assertEqual(plan["scenes"][0]["actors"][0]["character_id"], "woman_1")
+
     def test_empty_or_non_dict_metadata_is_recovered(self):
         plan = {"design_metadata": "old metadata", "scenes": [{"start": 0, "end": 1, "description": "A quiet room."}]}
         apply_visual_direction(plan, "A quiet room.")
