@@ -2,7 +2,7 @@ name: Render Stick Animate demo
 
 on:
   push:
-    branches: [main]
+    branches: [main, experiment/story-video-render]
   pull_request:
     branches: [main, experiment/ai-concept-drawing]
   workflow_dispatch:
@@ -39,7 +39,7 @@ jobs:
           cache: pip
 
       - name: Install FFmpeg
-        if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' || github.ref == 'refs/heads/experiment/story-video-render'
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg espeak-ng
@@ -140,6 +140,47 @@ jobs:
         with:
           name: stick-animate-native-artwork-proof
           path: output/native-artwork-demo*
+          if-no-files-found: error
+          retention-days: 30
+
+
+      - name: Generate a fresh script-only story plan with Groq
+        if: github.ref == 'refs/heads/experiment/story-video-render'
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GROQ_MODEL: openai/gpt-oss-120b
+        run: |
+          test -n "$GROQ_API_KEY" || (echo "GROQ_API_KEY repository secret is required; refusing deterministic fallback." && exit 1)
+          python stick_animate.py --story-file proof-inputs/why-replies-feel-slow.txt --duration-mode auto --title "Why Waiting for a Reply Feels So Long" --output output/why-replies-feel-slow.mp4 --validate-only
+          test -s output/why-replies-feel-slow-scene-plan.json
+          python - <<'PY'
+          import json
+          p=json.load(open("output/why-replies-feel-slow-scene-plan.json", encoding="utf-8"))
+          assert p.get("design_metadata", {}).get("provider") not in (None, "none"), "Planner did not use an AI provider"
+          assert len(p.get("scenes", [])) >= 8, "Expected a multi-shot AI storyboard"
+          print("AI storyboard:", len(p["scenes"]), "shots; duration:", p["duration"])
+          PY
+
+      - name: Render the AI storyboard to MP4
+        if: github.ref == 'refs/heads/experiment/story-video-render'
+        env:
+          STICK_ANIMATE_OFFLINE_AUDIO: "1"
+        run: |
+          python stick_animate.py --script output/why-replies-feel-slow-scene-plan.json --output output/why-replies-feel-slow.mp4
+          test -s output/why-replies-feel-slow.mp4
+          ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,r_frame_rate -of json output/why-replies-feel-slow.mp4
+
+      - name: Upload the rendered MP4 and AI design evidence
+        if: github.ref == 'refs/heads/experiment/story-video-render'
+        uses: actions/upload-artifact@v4
+        with:
+          name: stick-animate-ai-story-video
+          path: |
+            output/why-replies-feel-slow.mp4
+            output/why-replies-feel-slow-scene-plan.json
+            output/visual-library-manifest.json
+            output/visual-library/*.svg
+            output/visual-overlay-plan.json
           if-no-files-found: error
           retention-days: 30
 
