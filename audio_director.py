@@ -9,6 +9,7 @@ import math
 import os
 import random
 import struct
+import time
 import wave
 from pathlib import Path
 from typing import Any
@@ -195,10 +196,24 @@ def render_audio(script: dict[str, Any], output: Path) -> list[dict[str, Any]]:
                 continue
             mp3_path = Path(tmp) / ("line-" + str(i) + ".mp3")
             wav_path = Path(tmp) / ("line-" + str(i) + ".wav")
-            subprocess.run(
-                ["edge-tts", "--voice", voice, "--text", line, "--write-media", str(mp3_path)],
-                check=True, capture_output=True, text=True,
-            )
+            # Edge TTS uses a remote streaming endpoint; transient websocket/network
+            # failures should not kill an otherwise valid render on the first attempt.
+            tts_error = None
+            for attempt in range(3):
+                try:
+                    subprocess.run(
+                        ["edge-tts", "--voice", voice, "--text", line, "--write-media", str(mp3_path)],
+                        check=True, capture_output=True, text=True,
+                    )
+                    tts_error = None
+                    break
+                except subprocess.CalledProcessError as exc:
+                    tts_error = (exc.stderr or exc.stdout or str(exc)).strip()
+                    print(f"Andrew Neural TTS attempt {attempt + 1}/3 failed: {tts_error[:500]}")
+                    if attempt < 2:
+                        time.sleep(2 * (attempt + 1))
+            if tts_error is not None:
+                raise RuntimeError(f"Andrew Neural narration failed after 3 attempts: {tts_error[:1000]}")
             subprocess.run(
                 ["ffmpeg", "-y", "-loglevel", "error", "-i", str(mp3_path),
                  "-ar", str(SAMPLE_RATE), "-ac", "1", "-c:a", "pcm_s16le", str(wav_path)],
