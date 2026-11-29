@@ -8,7 +8,7 @@ from PIL import Image, ImageDraw
 W, H = 1280, 720
 
 def render_environment_background(base: Image.Image, kind: str, scene: dict[str, Any]) -> Image.Image:
-    if kind in {"city", "skyline", "rooftop", "roof_garden"}:
+    if kind in {"city", "skyline", "rooftop", "roof_garden", "clocktower", "clock_tower", "mechanical_room"}:
         # City plates are authored in the main renderer; preserve their RGB layers.
         return base
     if kind not in {"beach", "ocean", "sea", "underwater"}:
@@ -39,6 +39,23 @@ def render_environment_background(base: Image.Image, kind: str, scene: dict[str,
     return image
 
 def animate_environment(image: Image.Image, kind: str, scene: dict[str, Any], t: float) -> Image.Image:
+    if kind in {"clocktower", "clock_tower", "mechanical_room"}:
+        layer=Image.new("RGBA",(W,H),(0,0,0,0))
+        d=ImageDraw.Draw(layer)
+        for cx,cy,r,speed in ((390,310,145,0.18),(785,245,105,-0.24),(1000,430,78,0.31)):
+            angle=t*speed
+            for tooth in range(12):
+                a=angle+tooth*math.tau/12
+                x0=cx+math.cos(a)*r*.78
+                y0=cy+math.sin(a)*r*.78
+                x1=cx+math.cos(a)*r*1.08
+                y1=cy+math.sin(a)*r*1.08
+                d.line((x0,y0,x1,y1),fill=(225,183,105,210),width=9)
+            d.ellipse((cx-r*.55,cy-r*.55,cx+r*.55,cy+r*.55),outline=(211,165,91,115),width=3)
+        swing=math.sin(t*1.35)*22
+        d.line((640,75,640+swing,500),fill=(220,184,119,190),width=7)
+        d.ellipse((610+swing,480,670+swing,540),fill=(204,160,83,230),outline=(65,48,31,240),width=4)
+        return Image.alpha_composite(image.convert("RGBA"),layer).convert("RGB")
     if kind in {"city", "skyline", "rooftop", "roof_garden"}:
         layer=Image.new("RGBA",(W,H),(0,0,0,0))
         d=ImageDraw.Draw(layer)
