@@ -257,14 +257,33 @@ def apply_visual_direction(plan: dict[str, Any], script: str) -> dict[str, Any]:
     if not scenes or not beats:
         return plan
 
+    # Sort the AI's shots by the script beat they visually depict. This fixes
+    # late resolution shots that the model occasionally places before the climax.
+    ranked_scenes = []
+    for original_index, scene in enumerate(scenes):
+        description = " ".join(str(scene.get(key, "")) for key in ("description", "caption"))
+        scene_tokens = _tokens(description)
+        scores = [len(scene_tokens & _tokens(beat)) for beat in beats]
+        best_index = max(range(len(beats)), key=lambda item: (scores[item], -item))
+        if scores[best_index] == 0:
+            best_index = min(len(beats) - 1, round(original_index * len(beats) / max(1, len(scenes))))
+        ranked_scenes.append((best_index, original_index, scene))
+    ranked_scenes.sort(key=lambda item: (item[0], item[1]))
+    scenes = [item[2] for item in ranked_scenes]
+    plan["scenes"] = scenes
     _normalise_story_assets(plan, script)
+
     scene_summaries: list[str] = []
     directed_roles: list[str] = []
     beat_cursor = 0
     for index, scene in enumerate(scenes):
-        description = " ".join(str(scene.get(key, "")) for key in ("description", "caption", "narration", "voiceover"))
+        description = " ".join(str(scene.get(key, "")) for key in ("description", "caption"))
         matched_index, beat = _match_beat(description, beats, beat_cursor)
-        beat_cursor = min(matched_index + 1, len(beats) - 1)
+        narration_group = beats[beat_cursor:matched_index + 1]
+        if narration_group:
+            scene["narration"] = " ".join(narration_group)
+            scene["caption"] = scene["narration"].upper()[:92]
+            beat_cursor = matched_index + 1
         intent = classify_beat(beat, matched_index, len(beats))
         role = intent["role"]
         shot_type, zoom_start, zoom_end = _SHOTS[role]
@@ -360,6 +379,21 @@ def apply_visual_direction(plan: dict[str, Any], script: str) -> dict[str, Any]:
         }
         scene_summaries.append(role + ":" + intent["focus"])
         directed_roles.append(role)
+
+    if beat_cursor < len(beats) and scenes:
+        tail = " ".join(beats[beat_cursor:])
+        scenes[-1]["narration"] = (str(scenes[-1].get("narration", "")) + " " + tail).strip()
+        scenes[-1]["caption"] = scenes[-1]["narration"].upper()[:92]
+    if scenes:
+        total_duration = sum(max(0.1, float(scene["end"]) - float(scene["start"])) for scene in scenes)
+        weights = [max(1, len(_WORDS.findall(str(scene.get("narration", ""))))) for scene in scenes]
+        total_weight = max(1, sum(weights))
+        cursor_time = 0.0
+        for scene_index, (scene, weight) in enumerate(zip(scenes, weights)):
+            scene["start"] = round(cursor_time, 3)
+            cursor_time += total_duration * weight / total_weight
+            scene["end"] = round(total_duration if scene_index == len(scenes) - 1 else cursor_time, 3)
+        plan["duration"] = round(total_duration, 3)
 
     counts = Counter(directed_roles)
     metadata = plan.setdefault("design_metadata", {})
