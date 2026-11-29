@@ -212,7 +212,7 @@ def design_production(story: str, duration: float | None = None, title: str = "U
         "Give walking keyframes continuous travel and believable facing; characters not moving should have subtle idle " +
         "poses, not stiff mannequin poses. Use concrete expressive poses, actor-to-actor eyelines, and scene-specific " +
         "camera focus. Do not replace physical action with captions or stickers. "
-        "Preserve every named character and correct species. Give each scene concrete visible actions and all present actors "
+        "Preserve every named character and correct species. Keep the SAME character_id, age_variant, wardrobe and hair for a named protagonist in every scene where that person is present; never swap Mira for a different cast member. A young adult woman must not be assigned an elderly variant. Include the protagonist in every relevant scene; do not leave actors empty when a person is visibly present. Every action beat must show the protagonist physically doing the verb in the script, with at least two meaningfully different keyframe poses or positions when movement occurs. Give each scene concrete visible actions and all present actors "
         "with species, distinct appearance, scale, accent_rgb, wardrobe, expression and normalized keyframes "
         "(t 0..1, x,y,pose,facing). Use multiple actors when interacting. Include story-specific props, environment, "
         "camera, lighting, weather and continuity. No generic repeated scenes; do not invent plot events. Treat every non-empty script paragraph as a distinct narrative unit: give each paragraph at least one dedicated scene, and split paragraphs containing multiple consequential actions into multiple shots. Never summarize several paragraphs into one montage or skip dialogue-driven interactions. Preserve event order and show the actual action, not merely a caption. "
@@ -236,7 +236,7 @@ def design_production(story: str, duration: float | None = None, title: str = "U
         + "Use story-appropriate locations such as forest, house, road and storm. " +
         "AUTHORITATIVE RENDERER CAPABILITIES: " + capability_context + " " +
         "Never claim unsupported features. If a required species is unsupported, preserve its identity in the character description, mark renderer_approximation=true, and add a capability warning. " +
-        "Only call an environment animated if it appears in animated_backgrounds. For base-plate-only locations, describe the setting precisely but do not promise environmental motion. " +
+        "Only call an environment animated if it appears in animated_backgrounds. For base-plate-only locations, describe the setting precisely but do not promise environmental motion. For futuristic city skylines, neon towers and traffic use city; for rooftop gardens use rooftop; for clockwork machinery inside a tower use clocktower. Use street only for ordinary street-level scenes, not as a substitute for a skyline or rooftop. For visible sound events such as a clock striking or metal mechanism engaging, add visual_events with type=metal_clang, a scene-local at value and concrete evidence. " +
         "Choose actions and camera controls only from the listed capabilities."
     )
     user = f"TITLE: {title}\nDURATION_POLICY: {duration_mode}\nSOFT_TARGET_SECONDS: {duration or 'none'}\nFPS: {fps}\nSCRIPT:\n{story}"
