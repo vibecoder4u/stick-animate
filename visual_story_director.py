@@ -187,7 +187,7 @@ def _normalise_story_assets(plan: dict[str, Any], script: str) -> None:
     time_frozen = False
     for scene in scenes:
         description = " ".join(str(scene.get(key, "")) for key in
-                               ("description", "caption", "narration", "voiceover")).lower()
+                               ("description", "caption")).lower()
         environment = _scene_environment(scene, script, previous_environment)
         scene["environment"] = environment
         previous_environment = environment
@@ -202,33 +202,32 @@ def _normalise_story_assets(plan: dict[str, Any], script: str) -> None:
         if environment in ("city", "rooftop"):
             scene["time_frozen"] = time_frozen
 
-        if protagonist_id:
-            actors = []
-            if isinstance(scene.get("actor"), dict):
-                actors.append(scene["actor"])
-            actors.extend(a for a in scene.get("actors", []) if isinstance(a, dict))
-            if len(actors) == 1:
-                actor = actors[0]
-                actor["character_id"] = protagonist_id
-                actor["species"] = "human"
-                actor["age_variant"] = "adult"
-                # Let the approved reusable cast profile supply consistent wardrobe,
-                # hair and proportions rather than preserving contradictory AI overrides.
-                for key in ("wardrobe", "hair", "scale", "accent_rgb", "accessories"):
-                    actor.pop(key, None)
-            for actor in actors:
-                for keyframe in actor.get("keyframes") or []:
-                    if not isinstance(keyframe, dict):
+        actors = []
+        if isinstance(scene.get("actor"), dict):
+            actors.append(scene["actor"])
+        actors.extend(a for a in (scene.get("actors") or []) if isinstance(a, dict))
+        if protagonist_id and len(actors) == 1:
+            actor = actors[0]
+            actor["character_id"] = protagonist_id
+            actor["species"] = "human"
+            actor["age_variant"] = "adult"
+            # Let the approved reusable cast profile supply consistent wardrobe,
+            # hair and proportions rather than preserving contradictory AI overrides.
+            for key in ("wardrobe", "hair", "scale", "accent_rgb", "accessories"):
+                actor.pop(key, None)
+        for actor in actors:
+            for keyframe in actor.get("keyframes") or []:
+                if not isinstance(keyframe, dict):
+                    continue
+                for axis, extent in (("x", 1280.0), ("y", 720.0)):
+                    if axis not in keyframe:
                         continue
-                    for axis, extent in (("x", 1280.0), ("y", 720.0)):
-                        if axis not in keyframe:
-                            continue
-                        try:
-                            value = float(keyframe[axis])
-                        except (TypeError, ValueError):
-                            continue
-                        if abs(value) <= 1.5:
-                            keyframe[axis] = round(value * extent, 2)
+                    try:
+                        value = float(keyframe[axis])
+                    except (TypeError, ValueError):
+                        continue
+                    if abs(value) <= 1.5:
+                        keyframe[axis] = round(value * extent, 2)
 
         if any(term in description for term in ("metallic chime", "clock gave", "clock struck", "metal clang")):
             duration = max(0.1, float(scene.get("end", 0)) - float(scene.get("start", 0)))
