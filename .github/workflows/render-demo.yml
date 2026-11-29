@@ -39,7 +39,7 @@ jobs:
           cache: pip
 
       - name: Install FFmpeg
-        if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' || github.ref == 'refs/heads/feature/2-5d-camera-environments'
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' || github.ref == 'refs/heads/feature/2-5d-camera-environments' || github.ref == 'refs/heads/feature/opentoonz-native-pipeline'
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg espeak-ng
@@ -82,7 +82,49 @@ jobs:
             echo "To create a video: open **Actions → Render Stick Animate demo → Run workflow**, paste your story and set the title. Automatic story-led timing is the default."
           } >> "$GITHUB_STEP_SUMMARY"
 
-      # Pushes run tests only. A video must be explicitly requested with a fresh script.
+      # This feature branch carries one explicitly authored, never-reused story.
+      # Its push render is AI-planned with Groq required; no deterministic fallback.
+      - name: Prepare Nova City story input
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/opentoonz-native-pipeline'
+        run: |
+          test -s scripts/city-that-forgot-to-sleep.txt
+          mkdir -p output
+          cp scripts/city-that-forgot-to-sleep.txt input-story.txt
+
+      - name: Plan Nova City animation with Groq
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/opentoonz-native-pipeline'
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GROQ_MODEL: openai/gpt-oss-120b
+          STICK_ANIMATE_REQUIRE_AI: "1"
+          STICK_ANIMATE_VOICE: en-US-AndrewNeural
+          VIDEO_TITLE: THE CITY THAT FORGOT TO SLEEP
+        run: python stick_animate.py --story-file input-story.txt --duration-mode auto --title "$VIDEO_TITLE" --output output/city-that-forgot-to-sleep.mp4 --validate-only
+
+      - name: Render Nova City MP4 from the saved AI scene plan
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/opentoonz-native-pipeline'
+        env:
+          STICK_ANIMATE_VOICE: en-US-AndrewNeural
+        run: python stick_animate.py --script output/city-that-forgot-to-sleep-scene-plan.json --output output/city-that-forgot-to-sleep.mp4
+
+      - name: Verify Nova City video and audio
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/opentoonz-native-pipeline'
+        run: |
+          test -s output/city-that-forgot-to-sleep.mp4
+          ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,r_frame_rate -of json output/city-that-forgot-to-sleep.mp4
+          ffprobe -v error -select_streams a:0 -show_entries stream=codec_name,sample_rate,channels -of json output/city-that-forgot-to-sleep.mp4 > output/audio-stream.json
+          python -c 'import json; assert json.load(open("output/audio-stream.json")).get("streams"), "MP4 has no audio stream"; print("Nova City MP4 contains video and narration audio.")'
+
+      - name: Upload Nova City video and production files
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/opentoonz-native-pipeline'
+        uses: actions/upload-artifact@v4
+        with:
+          name: stick-animate-nova-city-${{ github.run_number }}
+          path: output/*
+          if-no-files-found: error
+          retention-days: 30
+
+      # Pushes on other branches run tests only; story production is explicit.
       - name: Prepare story input
         if: github.event_name == 'workflow_dispatch'
         env:
