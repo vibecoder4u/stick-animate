@@ -58,3 +58,18 @@ The experimental smart visual library adds an editable SVG starter pack for huma
 Scenes may include a `visual_overlays` list. Each overlay specifies an asset id, type (`thought_bubble`, `sticker`, or `banner`), normalized start/end progress, normalized position, and entrance/exit transitions. When no explicit overlay is supplied, a conservative narration keyword matcher can suggest one for common concepts such as the brain, anxiety, flight limitations, evidence, time, and learning. The AI planner is also instructed to emit these structured cues when they clarify a concept.
 
 The existing renderer remains responsible for characters, scenes, audio and video encoding. Visual overlays are composited after camera movement so that they remain legible in screen space. The PR workflow renders `tests/fixtures/visual_overlay_demo.json` and uploads an MP4 plus the actual hash-addressed SVG files for inspection. This is a local vector-symbol starter library, not an external image-generation model; more detailed custom illustrations can be added to the source SVG pack later.
+
+
+## Experimental HTML Motion Studio
+
+The `experiment/html-motion-studio` branch includes a browser-based motion renderer alongside the existing native renderer. It builds each scene as HTML, styles lighting and motion with CSS, draws editable artwork with SVG, captures browser frames with Playwright Chromium, and encodes the result with FFmpeg.
+
+Run the standalone psychology proof locally:
+
+```bash
+python -m pip install -r requirements.txt playwright==1.52.0
+python -m playwright install chromium
+python html_motion_renderer.py --script tests/fixtures/html_motion_attention_trap.json --output output/html-motion-attention-trap.mp4
+```
+
+The renderer currently accepts the existing renderer-ready scene-plan JSON shape (scene start/end, headline/caption/description, and optional visual type). The sample demonstrates spotlight/audience, split comparison, and graph compositions. This is an experimental parallel renderer; it does not silently replace the established renderer or claim production-quality parity yet. Its dedicated GitHub Actions workflow renders and uploads an MP4 proof on branch pushes.
