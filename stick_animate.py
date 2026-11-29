@@ -818,12 +818,13 @@ def render(script_path: Path, output: Path) -> Path:
     if [width, height] != [W, H]:
         raise ValueError(f"This build currently renders at {W}x{H}; script size must match.")
     fps = int(script.get("fps", FPS))
-    duration = float(script["duration"])
     output.parent.mkdir(parents=True, exist_ok=True)
     poster_path = output.with_name(output.stem + "-poster.png")
     with tempfile.TemporaryDirectory(prefix="stick-animate-") as temp_dir:
         audio_path = Path(temp_dir) / "scene-audio.wav"
         audio_cues = render_audio(script, audio_path)
+        # Audio generation may extend the final shot to preserve complete narration.
+        duration = float(script["duration"])
         if os.environ.get("STICK_ANIMATE_OFFLINE_AUDIO") != "1":
             attribution_path = output.parent / "sound-effect-attribution.json"
             found = find_and_mix_effects(
