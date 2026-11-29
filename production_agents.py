@@ -200,7 +200,27 @@ def design_production(story: str, duration: float | None = None, title: str = "U
             "natural_duration_seconds": plan["duration"]})
         return plan
     capabilities = capability_profile()
-    capability_context = json.dumps(capabilities, sort_keys=True)
+    def catalog_names(catalog: Any) -> list[str]:
+        if isinstance(catalog, dict):
+            return list(catalog.keys())
+        if isinstance(catalog, list):
+            return [str(item.get("id", item.get("name", ""))) if isinstance(item, dict) else str(item)
+                    for item in catalog]
+        return []
+    # Send only the planner-relevant capability inventory. Full SVG/chart
+    # catalogue payloads are for rendering, not story planning, and waste TPM.
+    capability_context = json.dumps({
+        "approved_human_cast": capabilities["characters"]["approved_human_cast"],
+        "animated_backgrounds": capabilities["environments"]["animated_backgrounds"],
+        "base_plate_only": capabilities["environments"]["base_plate_only"],
+        "stickers": catalog_names(capabilities.get("stickers")),
+        "charts": catalog_names(capabilities.get("charts")),
+        "props": capabilities.get("props", []),
+        "motion_actions": capabilities.get("motion_actions", []),
+        "camera": capabilities.get("camera", []),
+        "timeline": capabilities.get("timeline", []),
+        "transitions": capabilities.get("transitions", []),
+    }, separators=(",", ":"))
     system = (
         "You are the master preproduction brain of a professional 2D animation studio. "
         "In ONE response produce a complete renderer-ready JSON scene plan for this exact story. "
