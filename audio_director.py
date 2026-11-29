@@ -175,23 +175,56 @@ def _event_sample(event: str, t: float, rng: random.Random) -> float:
 
 
 def render_audio(script: dict[str, Any], output: Path) -> list[dict[str, Any]]:
-    duration = float(script["duration"])
-    cues = plan_scene_audio(script)
-    validate_audio_cues(cues, duration)
+    """Render scene narration with Microsoft Edge Andrew Neural, then mix evidence-based SFX.
+
+    Narration is kept in scene order. If one line runs long, the next line waits
+    rather than overlapping it; the final shot is extended when necessary so
+    the last spoken words are never cut off by FFmpeg's -shortest option.
+    """
     import subprocess
     import tempfile
-    speech = []
+
+    voice = os.environ.get("STICK_ANIMATE_VOICE", "en-US-AndrewNeural")
+    speech: list[tuple[int, list[int]]] = []
+    cursor = 0
     with tempfile.TemporaryDirectory(prefix="stick-narration-") as tmp:
         for i, scene in enumerate(script["scenes"]):
             line = str(scene.get("narration", scene.get("voiceover", ""))).strip()
             if not line:
                 continue
-            speech_path = Path(tmp) / ("line-" + str(i) + ".wav")
-            subprocess.run(["espeak-ng", "-v", "en-us", "-s", "148", "-p", "38", "-a", "165",
-                            "-w", str(speech_path), line], check=True, capture_output=True)
-            with wave.open(str(speech_path), "rb") as spoken:
-                samples = list(struct.unpack("<" + "h" * spoken.getnframes(), spoken.readframes(spoken.getnframes())))
-                speech.append((int((float(scene["start"]) + 0.35) * SAMPLE_RATE), samples))
+            mp3_path = Path(tmp) / ("line-" + str(i) + ".mp3")
+            wav_path = Path(tmp) / ("line-" + str(i) + ".wav")
+            subprocess.run(
+                ["edge-tts", "--voice", voice, "--text", line, "--write-media", str(mp3_path)],
+                check=True, capture_output=True, text=True,
+            )
+            subprocess.run(
+                ["ffmpeg", "-y", "-loglevel", "error", "-i", str(mp3_path),
+                 "-ar", str(SAMPLE_RATE), "-ac", "1", "-c:a", "pcm_s16le", str(wav_path)],
+                check=True, capture_output=True, text=True,
+            )
+            with wave.open(str(wav_path), "rb") as spoken:
+                samples = list(struct.unpack("<" + "h" * spoken.getnframes(),
+                                             spoken.readframes(spoken.getnframes())))
+            preferred_start = int((float(scene["start"]) + 0.35) * SAMPLE_RATE)
+            offset = max(preferred_start, cursor)
+            speech.append((offset, samples))
+            cursor = offset + len(samples) + int(0.12 * SAMPLE_RATE)
+
+    duration = float(script["duration"])
+    required_duration = max(
+        [duration] + [(offset + len(samples)) / SAMPLE_RATE + 0.25 for offset, samples in speech]
+    )
+    if required_duration > duration:
+        extension = required_duration - duration
+        script["duration"] = round(required_duration, 3)
+        # Hold the final composition under the end of the narration.
+        script["scenes"][-1]["end"] = round(float(script["scenes"][-1]["end"]) + extension, 3)
+        print(f"Extended final shot by {extension:.2f}s to preserve the complete Andrew narration.")
+
+    duration = float(script["duration"])
+    cues = plan_scene_audio(script)
+    validate_audio_cues(cues, duration)
     rng = random.Random(20261115)
     total = int(duration * SAMPLE_RATE)
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -200,17 +233,22 @@ def render_audio(script: dict[str, Any], output: Path) -> list[dict[str, Any]]:
         wav.setsampwidth(2)
         wav.setframerate(SAMPLE_RATE)
         block = bytearray()
+        speech_index = 0
         for n in range(total):
             t = n / SAMPLE_RATE
             sample = 0.0
-            for offset, spoken_samples in speech:
-                speech_index = n - offset
-                if 0 <= speech_index < len(spoken_samples):
-                    sample += (spoken_samples[speech_index] / 32768.0) * 0.72
+            while speech_index < len(speech):
+                offset, spoken_samples = speech[speech_index]
+                speech_pos = n - offset
+                if speech_pos < 0:
+                    break
+                if speech_pos < len(spoken_samples):
+                    sample += (spoken_samples[speech_pos] / 32768.0) * 0.78
+                    break
+                speech_index += 1
             for cue in cues:
                 local = t - float(cue["start"])
                 if 0 <= local <= float(cue["duration"]):
-                    # Gentle edges for beds; event sounds keep their natural attack.
                     event = cue["event"]
                     value = _event_sample(event, local, rng)
                     if event in ("rain", "wind"):
@@ -226,4 +264,5 @@ def render_audio(script: dict[str, Any], output: Path) -> list[dict[str, Any]]:
                 block.clear()
         if block:
             wav.writeframesraw(block)
+    print(f"Narration voice: {voice}; spoken segments: {len(speech)}")
     return cues
