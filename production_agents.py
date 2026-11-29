@@ -2,6 +2,7 @@ from __future__ import annotations
 """Story-led production planner. Auto timing is the default."""
 import json
 import math
+import os
 import re
 from typing import Any
 from agent_runtime import AgentUnavailable, FreeLLM
@@ -180,6 +181,8 @@ def design_production(story: str, duration: float | None = None, title: str = "U
     if duration_mode == "strict" and (duration is None or duration <= 0):
         raise ValueError("Strict duration mode requires a positive duration")
     if not llm.available:
+        if os.getenv("STICK_ANIMATE_REQUIRE_AI", "").strip().lower() in {"1", "true", "yes", "on"}:
+            raise AgentUnavailable("AI planning is required but GROQ_API_KEY is missing; refusing deterministic storyboard fallback")
         plan = design_story(story, None if duration_mode == "auto" else duration, title, fps)
         apply_visual_direction(plan, story)
         plan.setdefault("design_metadata", {})["visual_quality"] = audit_storyboard(plan)
