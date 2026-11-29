@@ -103,7 +103,7 @@ def _validate_plan(plan: dict[str, Any], duration: float | None = None, fps: int
     # minimum duration from its spoken word count (about 160 wpm plus a small pause).
     # This makes the edit voice-led instead of squeezing speech into arbitrary shot lengths.
     if story:
-        sentences = [part.strip() for part in re.split(r"(?<=[.!?])\\s+", story.strip()) if part.strip()]
+        sentences = [part.strip() for part in re.split(r"(?<=[.!?])\s+", story.strip()) if part.strip()]
         if sentences:
             scenes = plan["scenes"]
             weights = [max(0.25, float(scene["end"]) - float(scene["start"])) for scene in scenes]
