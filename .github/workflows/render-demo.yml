@@ -21,7 +21,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: stick-animate-${{ github.ref }}
+  group: stick-animate-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: true
 
 jobs:
