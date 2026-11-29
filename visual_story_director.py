@@ -30,10 +30,10 @@ _EMOTIONS = {
 _ACTIONS = {
     "run": ("ran", "running", "sprinted", "chased", "escaped", "fled"),
     "walk": ("walked", "approached", "entered", "left", "crossed", "travelled", "traveled"),
-    "reach": ("reached", "helped", "rescued", "grabbed"),
+    "reach": ("reached", "helped", "rescued", "grabbed", "tended", "watered"),
     "push": ("pushed", "moved", "dragged", "pulled", "together"),
     "stumble": ("tripped", "stumbled"),
-    "look_back": ("noticed", "saw", "watched", "looked back"),
+    "look_back": ("noticed", "saw", "watched", "looked back", "spotted", "landed", "froze", "stopped", "jammed"),
     "listen": ("heard", "listened", "whispered", "whisper", "sound"),
     "jump": ("jumped", "leapt", "leaped"),
     "swim": ("swam", "swimming", "underwater", "dived"),
@@ -41,10 +41,10 @@ _ACTIONS = {
     "point": ("pointed", "pointing", "indicated"),
     "talk": ("talked", "speaking", "explained", "replied", "said"),
     "think": ("thought", "wondered", "considered", "remembered"),
-    "celebrate": ("celebrated", "cheered", "rejoiced", "clapped"),
+    "celebrate": ("celebrated", "cheered", "rejoiced", "clapped", "began to breathe", "rippled", "woke up"),
     "comfort": ("comforted", "hugged", "reassured", "consoled"),
     "hand_over": ("handed", "passed", "gave"),
-    "pick_up": ("picked up", "lifted", "collected"),
+    "pick_up": ("picked up", "lifted", "collected", "grabbed"),
     "open": ("opened", "unlocked", "pulled open"),
     "climb": ("climbed", "climbing", "scrambled"),
     "fall": ("fell", "falling", "collapsed", "dropped down"),
@@ -137,6 +137,106 @@ def classify_beat(text: str, index: int, total: int) -> dict[str, str]:
     return {"role": role, "emotion": emotion, "action": action, "focus": focus}
 
 
+def _single_gender_protagonist(script: str, scenes: list[dict[str, Any]]) -> str | None:
+    """Preserve one clearly gendered lead when the AI planner drifts between cast IDs."""
+    text = str(script or "").lower()
+    female = len(re.findall(r"\\b(?:she|her|hers)\\b", text))
+    male = len(re.findall(r"\\b(?:he|him|his)\\b", text))
+    # Only normalize single-actor scenes; multi-character scenes keep the AI cast.
+    if female >= 2 and male == 0 and all(
+        len(([scene["actor"]] if isinstance(scene.get("actor"), dict) else []) +
+            [a for a in scene.get("actors", []) if isinstance(a, dict)]) <= 1
+        for scene in scenes
+    ):
+        return "woman_1"
+    if male >= 2 and female == 0 and all(
+        len(([scene["actor"]] if isinstance(scene.get("actor"), dict) else []) +
+            [a for a in scene.get("actors", []) if isinstance(a, dict)]) <= 1
+        for scene in scenes
+    ):
+        return "man_1"
+    return None
+
+
+def _scene_environment(scene: dict[str, Any], script: str, previous: str | None) -> str:
+    """Map the AI's shot description to the closest available reusable environment."""
+    current = str(scene.get("environment", "corridor")).lower()
+    description = " ".join(str(scene.get(key, "")) for key in
+                           ("description", "caption", "narration", "voiceover")).lower()
+    rooftop_terms = ("rooftop", "roof garden", "roof", "garden", "planter", "plants", "terrace")
+    clockwork_terms = ("gears", "gear", "mechanism", "heavy wheel", "clockwork", "metallic chime", "clock gave")
+    city_terms = ("nova city", "city", "skyline", "neon", "traffic", "taxi", "fountain", "avenue")
+    if any(term in description for term in rooftop_terms):
+        return "rooftop"
+    if any(term in description for term in clockwork_terms):
+        return "clocktower"
+    if any(term in description for term in city_terms):
+        return "city"
+    if current in ("street", "corridor") and previous in ("city", "rooftop", "clocktower"):
+        return previous
+    if current == "street" and any(term in str(script).lower() for term in ("nova city", "skyline", "neon city")):
+        return "city"
+    return current
+
+
+def _normalise_story_assets(plan: dict[str, Any], script: str) -> None:
+    """Apply local continuity/environment specialists to the AI-authored shot list."""
+    scenes = plan.get("scenes") or []
+    protagonist_id = _single_gender_protagonist(script, scenes)
+    previous_environment: str | None = None
+    time_frozen = False
+    for scene in scenes:
+        description = " ".join(str(scene.get(key, "")) for key in
+                               ("description", "caption", "narration", "voiceover")).lower()
+        environment = _scene_environment(scene, script, previous_environment)
+        scene["environment"] = environment
+        previous_environment = environment
+        shot_design = scene.setdefault("shot_design", {})
+        if isinstance(shot_design, dict):
+            shot_design["location"] = environment
+
+        if any(term in description for term in ("stopped", "froze", "frozen", "fell silent", "nothing happened")):
+            time_frozen = True
+        if any(term in description for term in ("hands moved", "lights rippled", "began to breathe", "started moving")):
+            time_frozen = False
+        if environment in ("city", "rooftop"):
+            scene["time_frozen"] = time_frozen
+
+        if protagonist_id:
+            actors = []
+            if isinstance(scene.get("actor"), dict):
+                actors.append(scene["actor"])
+            actors.extend(a for a in scene.get("actors", []) if isinstance(a, dict))
+            if len(actors) == 1:
+                actor = actors[0]
+                actor["character_id"] = protagonist_id
+                actor["species"] = "human"
+                actor["age_variant"] = "adult"
+                # Let the approved reusable cast profile supply consistent wardrobe,
+                # hair and proportions rather than preserving contradictory AI overrides.
+                for key in ("wardrobe", "hair", "scale", "accent_rgb", "accessories"):
+                    actor.pop(key, None)
+
+        if any(term in description for term in ("metallic chime", "clock gave", "clock struck", "metal clang")):
+            duration = max(0.1, float(scene.get("end", 0)) - float(scene.get("start", 0)))
+            events = list(scene.get("visual_events") or [])
+            if not any(isinstance(event, dict) and event.get("type") == "metal_clang" for event in events):
+                events.append({
+                    "type": "metal_clang",
+                    "at": min(0.45, duration * 0.4),
+                    "evidence": "The clock mechanism visibly strikes and its metal parts vibrate",
+                })
+            scene["visual_events"] = events
+
+    metadata = plan.setdefault("design_metadata", {})
+    if isinstance(metadata, dict):
+        metadata["continuity_specialist"] = {
+            "protagonist_character_id": protagonist_id,
+            "environment_pass": "scene_semantics_to_reusable_sets",
+            "time_freeze_state": "carried_until_clock_restarts",
+        }
+
+
 def apply_visual_direction(plan: dict[str, Any], script: str) -> dict[str, Any]:
     """Annotate shots with ordered script intent and camera defaults."""
     scenes = plan.get("scenes") or []
@@ -144,6 +244,7 @@ def apply_visual_direction(plan: dict[str, Any], script: str) -> dict[str, Any]:
     if not scenes or not beats:
         return plan
 
+    _normalise_story_assets(plan, script)
     scene_summaries: list[str] = []
     directed_roles: list[str] = []
     beat_cursor = 0
