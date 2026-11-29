@@ -91,13 +91,13 @@ jobs:
           test -s output/one-percent-habits-chart-proof.mp4
           ffprobe -v error -show_entries format=duration,size -show_entries stream=codec_name,width,height,r_frame_rate -of json output/one-percent-habits-chart-proof.mp4
 
-      - name: Upload 60-second visual proof
+      - name: Upload rendered 32-second chart animation and poster
         if: github.event_name == 'push' && github.ref == 'refs/heads/feature/2-5d-camera-environments'
         uses: actions/upload-artifact@v4
         with:
           name: stick-animate-chart-story-proof-${{ github.run_number }}
           path: |
-            output/brain-learning-stickers-60s.mp4
+            output/one-percent-habits-chart-proof.mp4
             output/one-percent-habits-chart-proof-poster.png
           if-no-files-found: error
           retention-days: 30
