@@ -145,7 +145,7 @@ def _single_gender_protagonist(script: str, scenes: list[dict[str, Any]]) -> str
     # Only normalize single-actor scenes; multi-character scenes keep the AI cast.
     if female >= 2 and male == 0 and all(
         len(([scene["actor"]] if isinstance(scene.get("actor"), dict) else []) +
-            [a for a in scene.get("actors", []) if isinstance(a, dict)]) <= 1
+            [a for a in (scene.get("actors") or []) if isinstance(a, dict)]) <= 1
         for scene in scenes
     ):
         return "woman_1"
