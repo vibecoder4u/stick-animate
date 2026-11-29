@@ -96,7 +96,8 @@ jobs:
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           GROQ_MODEL: openai/gpt-oss-120b
-          GROQ_SAFE_TPM: "8000"
+          GROQ_SAFE_TPM: "9000"
+          GROQ_MAX_COMPLETION_TOKENS: "4500"
           STICK_ANIMATE_REQUIRE_AI: "1"
           STICK_ANIMATE_VOICE: en-US-AndrewNeural
           VIDEO_TITLE: THE CITY THAT FORGOT TO SLEEP
