@@ -115,10 +115,17 @@ def _validate_plan(plan: dict[str, Any], duration: float | None = None, fps: int
                 target_words = total_words * weights[i] / total_weight
                 assigned: list[str] = []
                 assigned_words = 0
+                # Give each shot its next sentence first, then add nearby sentences
+                # only while doing so improves the match to its duration weight.
+                if sentence_index < len(sentences) - (remaining_scenes - 1):
+                    first_sentence = sentences[sentence_index]
+                    assigned.append(first_sentence)
+                    assigned_words = len(re.findall(r"[a-z0-9']+", first_sentence.lower()))
+                    sentence_index += 1
                 while sentence_index < len(sentences) - (remaining_scenes - 1):
                     sentence = sentences[sentence_index]
                     sentence_words = len(re.findall(r"[a-z0-9']+", sentence.lower()))
-                    if assigned and assigned_words >= target_words:
+                    if assigned and abs(assigned_words - target_words) <= abs(assigned_words + sentence_words - target_words):
                         break
                     assigned.append(sentence)
                     assigned_words += sentence_words
