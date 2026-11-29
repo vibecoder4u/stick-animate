@@ -13,6 +13,45 @@ from groq_governor import before_request, record_response, record_rate_limit, wr
 class AgentUnavailable(RuntimeError):
     pass
 
+def parse_json_object(content: Any) -> dict[str, Any]:
+    """Normalize common JSON-mode response shapes from OpenAI-compatible model APIs."""
+    if isinstance(content, dict):
+        return content
+    if isinstance(content, list):
+        text_parts = [str(item.get("text", "")) for item in content
+                      if isinstance(item, dict) and item.get("type") in ("text", "output_text")]
+        if text_parts:
+            content = "\n".join(text_parts)
+        elif all(isinstance(item, dict) for item in content):
+            return {"scenes": content}
+        else:
+            raise ValueError(f"Model response must contain a JSON object; received list of {len(content)} items")
+    if not isinstance(content, str):
+        raise ValueError(f"Model response must be text or an object; received {type(content).__name__}")
+    text = content.strip()
+    if not text:
+        raise ValueError("Model returned an empty JSON response")
+    try:
+        parsed = json.loads(text)
+    except json.JSONDecodeError:
+        start, end = text.find("{"), text.rfind("}")
+        if start >= 0 and end > start:
+            parsed = json.loads(text[start:end + 1])
+        else:
+            start, end = text.find("["), text.rfind("]")
+            if start >= 0 and end > start:
+                parsed = json.loads(text[start:end + 1])
+            else:
+                raise ValueError(f"Model response did not contain JSON: {text[:240]}")
+    if isinstance(parsed, dict):
+        return parsed
+    if isinstance(parsed, list) and all(isinstance(item, dict) for item in parsed):
+        return {"scenes": parsed}
+    if isinstance(parsed, str):
+        return parse_json_object(parsed)
+    raise ValueError(f"Model response must be a JSON object; received {type(parsed).__name__}: {text[:240]}")
+
+
 class FreeLLM:
     def __init__(self) -> None:
         self.api_key = os.getenv("GROQ_API_KEY", "").strip()
@@ -51,11 +90,8 @@ class FreeLLM:
                         result = json.loads(response.read().decode("utf-8"))
                         record_response(result.get("usage"), response.headers, response.status)
                     write_metrics()
-                    content = result["choices"][0]["message"]["content"]
-                    parsed = json.loads(content)
-                    if not isinstance(parsed, dict):
-                        raise ValueError("Model response must be a JSON object")
-                    return parsed
+                    content = result["choices"][0]["message"].get("content")
+                    return parse_json_object(content)
                 except urllib.error.HTTPError as exc:
                     detail = exc.read(2000).decode("utf-8", errors="replace").strip()
                     if exc.code == 429:
