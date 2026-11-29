@@ -6,7 +6,7 @@ from human_cast import HUMAN_CAST
 from sticker_library import sticker_catalog
 from chart_library import chart_catalog
 
-ANIMATED_ENVIRONMENTS = ("beach", "ocean", "sea", "underwater")
+ANIMATED_ENVIRONMENTS = ("beach", "ocean", "sea", "underwater", "city", "skyline", "rooftop", "roof_garden")
 BASE_PLATE_ENVIRONMENTS = ("forest", "jungle", "river", "platform", "service_gate",
                            "tunnel", "trackside", "exit", "stairwell", "street",
                            "rainroom", "corridor", "ship", "desert", "cave",
