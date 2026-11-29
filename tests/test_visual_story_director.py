@@ -78,6 +78,38 @@ class VisualStoryDirectorTests(unittest.TestCase):
         self.assertEqual(poses, ["run", "run"])
         self.assertEqual(plan["scenes"][0]["visual_direction"]["actors_given_inferred_action"], 1)
 
+    def test_city_story_gets_specific_sets_and_protagonist_continuity(self):
+        scenes = [
+            {"start": 0, "end": 3, "environment": "street",
+             "description": "Nova City glows with neon windows.",
+             "actor": {"species": "human", "character_id": "man_1", "age_variant": "adult",
+                       "keyframes": [{"t": 0, "x": 300, "y": 610, "pose": "idle"},
+                                     {"t": 1, "x": 340, "y": 610, "pose": "idle"}]}},
+            {"start": 3, "end": 6, "environment": "street",
+             "description": "Mira tends her rooftop garden.",
+             "actor": {"species": "human", "character_id": "man_1", "age_variant": "adult",
+                       "keyframes": [{"t": 0, "x": 300, "y": 610, "pose": "idle"},
+                                     {"t": 1, "x": 340, "y": 610, "pose": "idle"}]}},
+            {"start": 6, "end": 9, "environment": "corridor",
+             "description": "Inside, the gears were jammed tight.",
+             "actor": {"species": "human", "character_id": "man_3", "age_variant": "elderly",
+                       "keyframes": [{"t": 0, "x": 300, "y": 610, "pose": "idle"},
+                                     {"t": 1, "x": 340, "y": 610, "pose": "idle"}]}},
+            {"start": 9, "end": 12, "environment": "corridor",
+             "description": "The clock gave a deep metallic chime.",
+             "actor": {"species": "human", "character_id": "man_1", "age_variant": "adult",
+                       "keyframes": [{"t": 0, "x": 300, "y": 610, "pose": "idle"},
+                                     {"t": 1, "x": 340, "y": 610, "pose": "idle"}]}},
+        ]
+        story = ("Mira is a young woman inventor. She tends her rooftop garden. "
+                 "Inside, she finds the gears jammed. The clock gives a metallic chime.")
+        apply_visual_direction({"scenes": scenes}, story)
+        self.assertEqual([scene["environment"] for scene in scenes],
+                         ["city", "rooftop", "clocktower", "clocktower"])
+        self.assertTrue(all(scene["actor"]["character_id"] == "woman_1" for scene in scenes))
+        self.assertTrue(all(scene["actor"]["age_variant"] == "adult" for scene in scenes))
+        self.assertEqual(scenes[3]["visual_events"][0]["type"], "metal_clang")
+
     def test_empty_or_non_dict_metadata_is_recovered(self):
         plan = {"design_metadata": "old metadata", "scenes": [{"start": 0, "end": 1, "description": "A quiet room."}]}
         apply_visual_direction(plan, "A quiet room.")
