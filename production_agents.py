@@ -34,7 +34,7 @@ def _validate_plan(plan: dict[str, Any], duration: float | None = None, fps: int
                     "Storyboard the actual events and interactions instead of summarizing the script."
                 )
         scene_text = " ".join(str(scene.get(key, "")) for scene in plan["scenes"]
-                              for key in ("description", "caption", "narration", "voiceover", "actors", "actor"))
+                              for key in ("description", "caption", "actors", "actor"))
         lowered = scene_text.lower()
         event_groups = [
             (("apple", "apples"), ("apple", "apples")),
