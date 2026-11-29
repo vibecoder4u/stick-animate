@@ -60,6 +60,12 @@ def _validate_plan(plan: dict[str, Any], duration: float | None = None, fps: int
     raw_size = plan.get("size", [1280, 720])
     if isinstance(raw_size, dict):
         raw_size = [raw_size.get("width", 1280), raw_size.get("height", 720)]
+    elif isinstance(raw_size, str):
+        match = re.fullmatch(r"\\s*(\\d{3,5})\\s*[x×,]\\s*(\\d{3,5})\\s*", raw_size)
+        if match:
+            raw_size = [match.group(1), match.group(2)]
+        elif raw_size.strip().lower() in {"hd", "16:9", "landscape"}:
+            raw_size = [1280, 720]
     if not isinstance(raw_size, (list, tuple)) or len(raw_size) != 2:
         raise ValueError("AI canvas size must be [width, height] or {width, height}")
     try:
@@ -223,7 +229,7 @@ def design_production(story: str, duration: float | None = None, title: str = "U
         "Stickers are large animated visual props, not tiny decorations: usually size 115-180 pixels, use pop, bounce, float, pulse or spin animation, and time their entrance to the exact narration beat. " +
         "Use stickers only when they explain or emphasize narration; use normalized x/y from 0 to 1 and scene-local start/end from 0 to 1. Avoid covering faces or the main action. " +
         "Animals and non-human special characters are NOT part of the default cast; do not add them unless the script plan explicitly contains approved_special_characters metadata. " +
-        "Canvas 1280x720, 24fps. For scripts over 60 words create at least 8 distinct shots, and generally "
+        "Canvas size must be the numeric JSON array [1280,720], at 24fps. For scripts over 60 words create at least 8 distinct shots, and generally "
         "at least one shot for every two sentence beats. Give each shot a specific visible action, not just an "
         "establishing description. Preserve named characters, species, props and major events (apples, falls, rescues, "
         "storms, obstacles and group actions). Do not omit the ending or moral. Return JSON only with title,size,fps,duration,scenes. Each scene requires start,end,"
