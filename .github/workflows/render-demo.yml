@@ -93,9 +93,9 @@ jobs:
           STICK_ANIMATE_OFFLINE_AUDIO: "1"
         run: |
           python stick_animate.py --story-file demo/the-last-minute.txt --duration-mode auto --title "The Last Minute" --output output/the-last-minute.mp4
-          test -s output/hidden-psychology-procrastination.mp4
-          ffprobe -v error -show_entries format=duration,size -show_entries stream=codec_name,width,height,r_frame_rate -of json output/hidden-psychology-procrastination.mp4
-          ffprobe -v error -select_streams a:0 -show_entries stream=codec_name,sample_rate,channels -of json output/hidden-psychology-procrastination.mp4 > output/audio-stream.json
+          test -s output/the-last-minute.mp4
+          ffprobe -v error -show_entries format=duration,size -show_entries stream=codec_name,width,height,r_frame_rate -of json output/the-last-minute.mp4
+          ffprobe -v error -select_streams a:0 -show_entries stream=codec_name,sample_rate,channels -of json output/the-last-minute.mp4 > output/audio-stream.json
           python -c 'import json; a=json.load(open("output/audio-stream.json")); assert a.get("streams"), "MP4 has no narration/audio stream"; print("Verified Andrew narration audio stream:", a["streams"][0])'
 
       - name: Upload The Last Minute animation and production files
@@ -104,7 +104,7 @@ jobs:
         with:
           name: stick-animate-the-last-minute-${{ github.run_number }}
           path: |
-            output/hidden-psychology-procrastination.mp4
+            output/the-last-minute.mp4
             output/the-last-minute-poster.png
             output/the-last-minute-scene-plan.json
             output/audio-cues.json
