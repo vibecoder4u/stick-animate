@@ -99,7 +99,7 @@ jobs:
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           GROQ_MODEL: openai/gpt-oss-120b
-          GROQ_SAFE_TPM: "7400"
+          GROQ_SAFE_TPM: "8700"
           GROQ_MAX_COMPLETION_TOKENS: "3500"
           STICK_ANIMATE_REQUIRE_AI: "1"
           STICK_ANIMATE_VOICE: en-US-AndrewNeural
