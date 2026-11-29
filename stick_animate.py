@@ -199,6 +199,62 @@ def gradient_background(kind: str) -> Image.Image:
         draw.rectangle((80, 430, 250, 495), fill=(37, 48, 57), outline=(112, 126, 136), width=3)
         draw.line((90, 430, 90, 500), fill=(112, 126, 136), width=5)
         return image
+    if kind in ("city", "skyline"):
+        # Layered futuristic skyline with a readable clock tower and elevated traffic.
+        for y in range(H):
+            p = y / H
+            c = (int(10+18*p), int(24+28*p), int(52+35*p))
+            draw.line((0, y, W, y), fill=c)
+        draw.ellipse((1050, 65, 1140, 155), fill=(255, 205, 125))
+        buildings = [(0,365,150,535),(120,275,285,535),(255,330,410,535),
+                     (390,220,555,535),(520,300,690,535),(660,185,840,535),
+                     (815,290,965,535),(945,245,1110,535),(1080,340,1280,535)]
+        for i,(x0,y0,x1,y1) in enumerate(buildings):
+            shade=(18+i%3*5,34+i%4*5,61+i%3*7)
+            draw.rectangle((x0,y0,x1,y1),fill=shade,outline=(63,103,133),width=3)
+            for wx in range(x0+15,x1-10,27):
+                for wy in range(y0+18,y1-18,34):
+                    if ((wx//27)+(wy//34)+i)%4:
+                        draw.rectangle((wx,wy,wx+9,wy+15),fill=(75,156,184))
+        # Signature clock tower, intentionally prominent in establishing shots.
+        draw.rectangle((705,95,795,330),fill=(26,51,77),outline=(113,177,197),width=5)
+        draw.polygon([(690,100),(750,35),(810,100)],fill=(37,72,96),outline=(113,177,197))
+        draw.ellipse((721,125,779,183),fill=(221,226,211),outline=(35,68,88),width=5)
+        draw.ellipse((746,150,754,158),fill=(28,48,63))
+        draw.line((750,154,750,132),fill=(28,48,63),width=3)
+        draw.line((750,154,766,164),fill=(28,48,63),width=3)
+        draw.rectangle((0,535,W,H),fill=(8,16,29))
+        draw.polygon([(0,565),(W,565),(W,720),(0,720)],fill=(12,23,37))
+        draw.line((0,588,W,588),fill=(54,101,127),width=4)
+        return image
+    if kind in ("rooftop", "roof_garden"):
+        for y in range(H):
+            p=y/H
+            draw.line((0,y,W,y),fill=(int(16+24*p),int(40+28*p),int(75+25*p)))
+        draw.ellipse((1020,65,1110,155),fill=(255,208,143))
+        for i,(x,w,h) in enumerate(((35,130,270),(195,150,360),(385,120,245),(545,175,390),
+                                    (770,145,300),(955,160,355),(1140,120,250))):
+            top=510-h
+            draw.rectangle((x,top,x+w,510),fill=(20+i%3*6,39+i%3*7,66+i%3*8),outline=(69,112,139),width=3)
+            for wx in range(x+15,x+w-10,28):
+                for wy in range(top+20,495,34):
+                    if (wx+wy)//19%3:
+                        draw.rectangle((wx,wy,wx+8,wy+13),fill=(73,139,166))
+        # Clock tower in the skyline beyond the garden.
+        draw.rectangle((690,115,785,510),fill=(29,57,80),outline=(110,164,183),width=4)
+        draw.ellipse((707,150,768,211),fill=(228,226,202),outline=(31,58,77),width=4)
+        draw.line((738,180,738,158),fill=(35,55,70),width=3)
+        draw.line((738,180,757,190),fill=(35,55,70),width=3)
+        draw.rectangle((0,515,W,H),fill=(27,42,47))
+        draw.polygon([(0,540),(W,540),(W,720),(0,720)],fill=(35,53,52))
+        # Raised beds and a small greenhouse give the rooftop a distinct foreground.
+        draw.rectangle((65,465,365,555),fill=(86,57,39),outline=(165,126,77),width=5)
+        for x in range(90,350,48):
+            draw.line((x,485,x+12,448),fill=(61,143,81),width=8)
+            draw.ellipse((x-4,430,x+28,465),fill=(76,166,91))
+        draw.rectangle((930,405,1180,520),fill=(22,61,69),outline=(118,190,190),width=5)
+        draw.polygon([(915,408),(1055,330),(1195,408)],fill=(37,83,88),outline=(118,190,190))
+        return image
     # Dedicated warm story locations (illustrated reusable plates, no generic corridor fallback).
     if kind in ("bedroom", "home", "living_room", "house"):
         draw.rectangle((0,105,W,525),fill=(220,203,177)); draw.rectangle((0,525,W,H),fill=(142,104,76))
@@ -707,7 +763,7 @@ def make_frame(script: dict[str, Any], scene: dict[str, Any], local_t: float, gl
     if kind not in ("platform", "service_gate", "tunnel", "exit", "trackside", "forest", "road",
                     "laboratory", "bedroom", "home", "living_room", "house", "classroom",
                     "school", "office", "workplace", "park", "garden", "beach", "ocean",
-                    "sea", "underwater"):
+                    "sea", "underwater", "city", "skyline", "rooftop", "roof_garden"):
         d.polygon([(640, 130), (930, 130), (1120, 530), (430, 530)], fill=(40, 55, 72))
         d.line((640, 130, 430, 530), fill=(49, 65, 82), width=2)
         d.line((930, 130, 1120, 530), fill=(49, 65, 82), width=2)
