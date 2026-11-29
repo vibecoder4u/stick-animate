@@ -8,6 +8,9 @@ from PIL import Image, ImageDraw
 W, H = 1280, 720
 
 def render_environment_background(base: Image.Image, kind: str, scene: dict[str, Any]) -> Image.Image:
+    if kind in {"city", "skyline", "rooftop", "roof_garden"}:
+        # City plates are authored in the main renderer; preserve their RGB layers.
+        return base
     if kind not in {"beach", "ocean", "sea", "underwater"}:
         return base
     image = Image.new("RGB", (W,H), (0,0,0))
@@ -36,6 +39,23 @@ def render_environment_background(base: Image.Image, kind: str, scene: dict[str,
     return image
 
 def animate_environment(image: Image.Image, kind: str, scene: dict[str, Any], t: float) -> Image.Image:
+    if kind in {"city", "skyline", "rooftop", "roof_garden"}:
+        layer=Image.new("RGBA",(W,H),(0,0,0,0))
+        d=ImageDraw.Draw(layer)
+        # Slow cloud drift and animated traffic provide scale without distracting
+        # from the foreground actors. Frozen-time shots deliberately stop traffic.
+        for i in range(4):
+            x=(i*365+int(t*(7+i*2)))%(W+180)-90
+            y=92+i%2*62
+            d.ellipse((x,y,x+105,y+20),fill=(116,160,185,35))
+            d.ellipse((x+35,y-9,x+132,y+17),fill=(116,160,185,28))
+        if not scene.get("time_frozen", False):
+            for i in range(6):
+                x=(i*233+int(t*(32+i*3)))%(W+80)-40
+                y=600+(i%2)*34
+                d.rounded_rectangle((x,y,x+42,y+13),radius=5,fill=(255,190,104,150))
+                d.line((x-8,y+7,x+48,y+7),fill=(115,222,238,90),width=2)
+        return Image.alpha_composite(image.convert("RGBA"),layer).convert("RGB")
     if kind not in {"beach", "ocean", "sea", "underwater"}:
         return image
     layer=Image.new("RGBA",(W,H),(0,0,0,0))
