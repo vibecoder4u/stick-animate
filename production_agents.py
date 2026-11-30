@@ -43,7 +43,7 @@ def _chunked_story_plan(llm: FreeLLM, story: str, title: str, fps: int,
     system = (
         "You are a professional 2D animation storyboard and motion director. "
         "Return ONLY one valid JSON object: {scenes:[...]}. Plan ONLY the supplied script section, "
-        "not the whole story. Create 1-3 distinct shots showing its actual actions in order; never generic filler. "
+        "not the whole story. Create at least 2 and preferably 2-3 distinct shots for this section, each showing a different consequential action, reaction, or change of visual focus in script order; never collapse the section into one summary shot or generic filler. "
         "Keep recurring characters visually consistent with the continuity note. Do not invent events. "
         "Each scene: start,end,environment,description,caption,camera,shot_design,actors,props,visual_overlays. "
         "Each actor: name,species,visual_description,visual_design,scale,accent_rgb,wardrobe,expression,keyframes. "
