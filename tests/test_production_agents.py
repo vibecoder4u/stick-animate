@@ -46,6 +46,26 @@ class ProductionAgentTests(unittest.TestCase):
             self.assertEqual(previous["end"], current["start"])
         self.assertEqual(plan["duration"], 6 * len(llm.calls))
 
+    def test_chunked_ai_plan_normalizes_json_string_scene_objects(self):
+        class StringSceneLLM:
+            available = True
+            model = "test-model"
+            def json_completion(self, system, user, temperature):
+                return {"scenes": [
+                    '{"start": 0, "end": 4, "description": "Maya enters the room"}',
+                    '{"start": 4, "end": 8, "description": "Maya sits at her desk"}',
+                ]}
+        capabilities = {"schema_version": 1, "characters": {"native_species": ["human"]},
+                        "environments": {"animated_backgrounds": []}}
+        plan = _chunked_story_plan(
+            StringSceneLLM(), "Maya enters the room. Maya sits at her desk.",
+            "String Scene Test", 24, None, "auto", capabilities
+        )
+        self.assertEqual(len(plan["scenes"]), 2)
+        self.assertEqual(plan["scenes"][0]["start"], 0)
+        self.assertEqual(plan["scenes"][1]["start"], 4)
+        self.assertEqual(plan["duration"], 8)
+
     def test_structured_canvas_size_is_normalized(self):
         plan = {"size": {"width": 1280, "height": 720},
                 "scenes": [{"start": 0, "end": 2}]}
