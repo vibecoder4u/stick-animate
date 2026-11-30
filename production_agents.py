@@ -8,6 +8,102 @@ from agent_runtime import AgentUnavailable, FreeLLM
 from scene_designer import design_story
 from capability_registry import capability_profile
 
+
+def _story_chunks(story: str, max_words: int = 110) -> list[str]:
+    """Split a script into compact, ordered narrative units for bounded AI calls."""
+    sentences = [s.strip() for s in re.split(r"(?<=[.!?])\\s+", story.strip()) if s.strip()]
+    if not sentences:
+        raise ValueError("Story is empty")
+    chunks: list[str] = []
+    current: list[str] = []
+    count = 0
+    for sentence in sentences:
+        words = len(re.findall(r"[a-z0-9']+", sentence.lower()))
+        if current and count + words > max_words:
+            chunks.append(" ".join(current))
+            current, count = [], 0
+        current.append(sentence)
+        count += words
+    if current:
+        chunks.append(" ".join(current))
+    return chunks
+
+
+def _chunked_story_plan(llm: FreeLLM, story: str, title: str, fps: int,
+                        duration: float | None, duration_mode: str,
+                        capabilities: dict[str, Any]) -> dict[str, Any]:
+    """Ask Groq for bounded story sections, then assemble one continuous AI storyboard."""
+    chunks = _story_chunks(story)
+    native_species = capabilities.get("characters", {}).get("native_species", [])
+    animated_backgrounds = capabilities.get("environments", {}).get("animated_backgrounds", [])
+    assets: list[dict[str, Any]] = []
+    scenes: list[dict[str, Any]] = []
+    cursor = 0.0
+    continuity = "No previous section; establish the protagonist and story world."
+    system = (
+        "You are a professional 2D animation storyboard and motion director. "
+        "Return ONLY one valid JSON object: {scenes:[...]}. Plan ONLY the supplied script section, "
+        "not the whole story. Create 1-3 distinct shots showing its actual actions in order; never generic filler. "
+        "Keep recurring characters visually consistent with the continuity note. Do not invent events. "
+        "Each scene: start,end,environment,description,caption,camera,shot_design,actors,props,visual_overlays. "
+        "Each actor: name,species,visual_description,visual_design,scale,accent_rgb,wardrobe,expression,keyframes. "
+        "Keyframes use normalized t 0..1 and x,y,pose,facing. Show interactions with multiple actors. "
+        "Use concrete acting, gestures, movement, meaningful framing and story-specific props. "
+        "Camera: zoom_start,zoom_end,pan. shot_design: shot_id,shot_type,location,visual_focus,primary_action,lighting_mood,continuity_from_previous. "
+        "Scenes start at 0 and form a continuous local timeline; use natural durations, not equal divisions. "
+        "Captions are short, readable, and specific. Add visual_overlays only when they clarify a concept. "
+        "For an unsupported species include a compact anatomy-aware visual_design blueprint; never substitute a human. "
+        "Do not claim dynamic backgrounds except these supported environments: " + ", ".join(animated_backgrounds) + ". "
+        "Native species: " + ", ".join(native_species) + ". Canvas 1280x720; use renderer-supported vector/local assets only. "
+        "Keep JSON compact but complete; no markdown."
+    )
+    for index, chunk in enumerate(chunks, 1):
+        user = (
+            f"VIDEO: {title}\nSECTION: {index}/{len(chunks)}\nFPS: {fps}\n"
+            f"DURATION POLICY: {duration_mode}; soft target {duration or 'natural pacing'} seconds for the FULL story.\n"
+            f"CONTINUITY FROM PREVIOUS SECTION: {continuity}\n"
+            f"SCRIPT SECTION (preserve every event and named character):\n{chunk}"
+        )
+        part = llm.json_completion(system, user, 0.3)
+        part_scenes = part.get("scenes")
+        if not isinstance(part_scenes, list) or not part_scenes:
+            raise AgentUnavailable(f"Groq returned no scenes for story section {index}/{len(chunks)}")
+        local_cursor = 0.0
+        for scene in part_scenes:
+            try:
+                scene_duration = float(scene["end"]) - float(scene["start"])
+            except (KeyError, TypeError, ValueError) as exc:
+                raise AgentUnavailable(f"Invalid scene timing in story section {index}") from exc
+            if not math.isfinite(scene_duration) or scene_duration <= 0:
+                raise AgentUnavailable(f"Non-positive scene duration in story section {index}")
+            scene["start"] = round(cursor + local_cursor, 3)
+            scene["end"] = round(cursor + local_cursor + scene_duration, 3)
+            local_cursor += scene_duration
+            scene.setdefault("shot_design", {})
+            if isinstance(scene["shot_design"], dict):
+                scene["shot_design"].setdefault("shot_id", f"section-{index}-shot-{len(scenes)+1}")
+            scenes.append(scene)
+        cursor = round(cursor + local_cursor, 3)
+        for asset in part.get("assets", []) if isinstance(part.get("assets", []), list) else []:
+            if isinstance(asset, dict) and asset.get("asset_id") not in {a.get("asset_id") for a in assets}:
+                assets.append(asset)
+        continuity = " ".join(
+            str(scene.get("description", "")) for scene in part_scenes[-2:]
+        )[-900:] or continuity
+    plan: dict[str, Any] = {
+        "title": title, "size": [1280, 720], "fps": fps, "duration": cursor,
+        "scenes": scenes, "assets": assets,
+    }
+    plan["design_metadata"] = {
+        "designer": "groq-chunked-story-director-v1",
+        "pipeline": "multi-call-groq-story-sections->continuous-ai-storyboard->local-specialists->renderer",
+        "provider": "groq", "model": llm.model, "creative_mode": "ai",
+        "scene_count": len(scenes), "api_requests": len(chunks),
+        "planning_chunks": len(chunks), "capability_registry_version": capabilities["schema_version"],
+        "capability_profile": capabilities, "capability_warnings": [],
+    }
+    return plan
+
 def _validate_plan(plan: dict[str, Any], duration: float | None = None, fps: int = 24,
                    duration_mode: str = "auto", story: str | None = None) -> float:
     if not isinstance(plan, dict) or not isinstance(plan.get("scenes"), list) or not plan["scenes"]:
@@ -178,12 +274,12 @@ def design_production(story: str, duration: float | None = None, title: str = "U
     )
     user = f"TITLE: {title}\nDURATION_POLICY: {duration_mode}\nSOFT_TARGET_SECONDS: {duration or 'none'}\nFPS: {fps}\nSCRIPT:\n{story}"
     try:
-        plan = llm.json_completion(system, user, 0.35)
+        plan = _chunked_story_plan(llm, story, title, fps, duration, duration_mode, capabilities)
         _validate_plan(plan, duration, fps, duration_mode, story)
         plan["design_metadata"].update({"designer": "groq-master-planner-v2",
-            "pipeline": "single-groq-plan->local-specialists->renderer", "provider": "groq",
+            "pipeline": "chunked-groq-story-sections->local-specialists->renderer", "provider": "groq",
             "model": llm.model, "creative_mode": "ai", "scene_count": len(plan["scenes"]),
-            "api_requests": 1, "capability_registry_version": capabilities["schema_version"],
+            "api_requests": plan.get("design_metadata", {}).get("api_requests", 1), "capability_registry_version": capabilities["schema_version"],
             "capability_profile": capabilities, "capability_warnings": []})
         return plan
     except (AgentUnavailable, ValueError, TypeError, KeyError) as exc:
