@@ -11,21 +11,25 @@ from capability_registry import capability_profile
 
 def _story_chunks(story: str, max_words: int = 110) -> list[str]:
     """Split a script into compact, ordered narrative units for bounded AI calls."""
-    sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", story.strip()) if s.strip()]
-    if not sentences:
+    paragraphs = [p.strip() for p in story.splitlines() if p.strip()]
+    if not paragraphs:
         raise ValueError("Story is empty")
     chunks: list[str] = []
-    current: list[str] = []
-    count = 0
-    for sentence in sentences:
-        words = len(re.findall(r"[a-z0-9']+", sentence.lower()))
-        if current and count + words > max_words:
+    # Keep each authored paragraph as its own planning unit so Groq cannot
+    # merge distinct story beats into one underspecified scene.
+    for paragraph in paragraphs:
+        sentences = [s.strip() for s in re.split(r"(?<=[.!?])\\s+", paragraph) if s.strip()]
+        current: list[str] = []
+        count = 0
+        for sentence in sentences:
+            words = len(re.findall(r"[a-z0-9']+", sentence.lower()))
+            if current and count + words > max_words:
+                chunks.append(" ".join(current))
+                current, count = [], 0
+            current.append(sentence)
+            count += words
+        if current:
             chunks.append(" ".join(current))
-            current, count = [], 0
-        current.append(sentence)
-        count += words
-    if current:
-        chunks.append(" ".join(current))
     return chunks
 
 
@@ -43,7 +47,7 @@ def _chunked_story_plan(llm: FreeLLM, story: str, title: str, fps: int,
     system = (
         "You are a professional 2D animation storyboard and motion director. "
         "Return ONLY one valid JSON object: {scenes:[...]}. Plan ONLY the supplied script section, "
-        "not the whole story. Create at least 2 and preferably 2-3 distinct shots for this section, each showing a different consequential action, reaction, or change of visual focus in script order; never collapse the section into one summary shot or generic filler. "
+        "not the whole story. This section is one authored paragraph (or a continuation of an unusually long paragraph): create at least one dedicated scene that visibly covers its actual event; preferably create 2-3 distinct shots when it contains multiple consequential actions or reactions. Never collapse several events into one summary shot or add generic filler. "
         "Keep recurring characters visually consistent with the continuity note. Do not invent events. "
         "Each scene: start,end,environment,description,caption,camera,shot_design,actors,props,visual_overlays. "
         "Each actor: name,species,visual_description,visual_design,scale,accent_rgb,wardrobe,expression,keyframes. "
