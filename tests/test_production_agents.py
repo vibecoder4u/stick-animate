@@ -54,6 +54,27 @@ class ProductionAgentTests(unittest.TestCase):
             self.assertEqual(previous["end"], current["start"])
         self.assertEqual(plan["duration"], 6 * len(llm.calls))
 
+    def test_chunked_ai_plan_repairs_missing_scene_timestamps(self):
+        class MissingTimingLLM:
+            available = True
+            model = "test-model"
+            def json_completion(self, system, user, temperature):
+                return {"scenes": [
+                    {"description": "A child folds a paper boat", "duration_seconds": 4},
+                    {"description": "The boat floats into the rain"},
+                ]}
+        capabilities = {"schema_version": 1, "characters": {"native_species": ["human"]},
+                        "environments": {"animated_backgrounds": []}}
+        plan = _chunked_story_plan(
+            MissingTimingLLM(), "A child folds a paper boat. The boat floats into the rain.",
+            "Timing Repair Test", 24, None, "auto", capabilities
+        )
+        self.assertEqual(plan["scenes"][0]["start"], 0)
+        self.assertEqual(plan["scenes"][0]["end"], 4)
+        self.assertEqual(plan["scenes"][1]["start"], 4)
+        self.assertEqual(plan["scenes"][1]["end"], 10)
+        self.assertIn("normalized", plan["design_metadata"]["timing_normalization"])
+
     def test_chunked_ai_plan_normalizes_json_string_scene_objects(self):
         class StringSceneLLM:
             available = True
