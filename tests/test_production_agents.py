@@ -1,6 +1,6 @@
 import unittest
 from unittest.mock import patch
-from production_agents import _validate_plan, design_production
+from production_agents import _validate_plan, design_production, _story_chunks, _chunked_story_plan
 from agent_runtime import FreeLLM
 
 class ProductionAgentTests(unittest.TestCase):
@@ -13,6 +13,38 @@ class ProductionAgentTests(unittest.TestCase):
         self.assertEqual(plan["design_metadata"]["creative_mode"], "deterministic")
         self.assertEqual(plan["design_metadata"]["pipeline"], "local-fallback-no-api")
         self.assertTrue(all(scene.get("description") for scene in plan["scenes"]))
+
+
+    def test_story_chunks_split_long_scripts_at_sentence_boundaries(self):
+        story = " ".join(f"Sentence {i} has enough words to describe a meaningful story beat and its visible action." for i in range(1, 16))
+        chunks = _story_chunks(story, max_words=45)
+        self.assertGreater(len(chunks), 2)
+        self.assertEqual(" ".join(chunks), story)
+        self.assertTrue(all(chunk.endswith(".") for chunk in chunks))
+
+    def test_chunked_ai_plan_assembles_continuous_timeline(self):
+        class ChunkLLM:
+            available = True
+            model = "test-model"
+            def __init__(self):
+                self.calls = []
+            def json_completion(self, system, user, temperature):
+                self.calls.append(user)
+                return {"scenes": [
+                    {"start": 0, "end": 3, "description": f"Section {len(self.calls)} begins", "environment": "city"},
+                    {"start": 3, "end": 6, "description": f"Section {len(self.calls)} continues", "environment": "city"},
+                ]}
+        story = " ".join(f"Beat {i} shows the protagonist taking a distinct action." for i in range(1, 13))
+        llm = ChunkLLM()
+        capabilities = {"schema_version": 1, "characters": {"native_species": ["human"]},
+                        "environments": {"animated_backgrounds": ["beach"]}}
+        plan = _chunked_story_plan(llm, story, "Chunk Test", 24, None, "auto", capabilities)
+        self.assertEqual(len(llm.calls), plan["design_metadata"]["planning_chunks"])
+        self.assertGreater(len(llm.calls), 1)
+        self.assertEqual(plan["scenes"][0]["start"], 0)
+        for previous, current in zip(plan["scenes"], plan["scenes"][1:]):
+            self.assertEqual(previous["end"], current["start"])
+        self.assertEqual(plan["duration"], 6 * len(llm.calls))
 
     def test_structured_canvas_size_is_normalized(self):
         plan = {"size": {"width": 1280, "height": 720},
