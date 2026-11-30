@@ -16,7 +16,7 @@ class ProductionAgentTests(unittest.TestCase):
 
 
     def test_story_chunks_preserve_authored_paragraph_boundaries(self):
-        story = "Maya enters the classroom. She opens her notes.\\n\\nThe projector fails. Everyone turns to look.\\n\\nMaya takes a breath."
+        story = "Maya enters the classroom. She opens her notes.\n\nThe projector fails. Everyone turns to look.\n\nMaya takes a breath."
         chunks = _story_chunks(story, max_words=110)
         self.assertEqual(len(chunks), 3)
         self.assertIn("Maya enters the classroom.", chunks[0])
