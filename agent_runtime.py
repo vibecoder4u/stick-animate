@@ -18,7 +18,7 @@ class FreeLLM:
         self.api_key = os.getenv("GROQ_API_KEY", "").strip()
         self.model = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
         self.endpoint = os.getenv("LLM_BASE_URL", "https://api.groq.com/openai/v1/chat/completions")
-        self.max_completion_tokens = max(256, int(os.getenv("GROQ_MAX_COMPLETION_TOKENS", "2500")))
+        self.max_completion_tokens = max(256, int(os.getenv("GROQ_MAX_COMPLETION_TOKENS", "1500")))
 
     @property
     def available(self) -> bool:
