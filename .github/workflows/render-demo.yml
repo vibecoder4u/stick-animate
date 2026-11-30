@@ -155,11 +155,11 @@ jobs:
           GROQ_MODEL: openai/gpt-oss-120b
         run: |
           test -n "$GROQ_API_KEY" || (echo "GROQ_API_KEY repository secret is required; refusing deterministic fallback." && exit 1)
-          python stick_animate.py --story-file proof-inputs/why-replies-feel-slow.txt --duration-mode auto --title "The Paper Boat That Crossed the City" --output output/paper-boat-journey.mp4 --validate-only
+          python stick_animate.py --story-file proof-inputs/paper-boat-journey.txt --duration-mode auto --title "The Paper Boat That Crossed the City" --output output/paper-boat-journey.mp4 --validate-only
           test -s output/paper-boat-journey-scene-plan.json
           python - <<'PY'
           import json
-          p=json.load(open("output/why-replies-feel-slow-scene-plan.json", encoding="utf-8"))
+          p=json.load(open("output/paper-boat-journey-scene-plan.json", encoding="utf-8"))
           assert p.get("design_metadata", {}).get("provider") not in (None, "none"), "Planner did not use an AI provider"
           assert len(p.get("scenes", [])) >= 8, "Expected a multi-shot AI storyboard"
           print("AI storyboard:", len(p["scenes"]), "shots; duration:", p["duration"])
@@ -170,9 +170,9 @@ jobs:
         env:
           STICK_ANIMATE_OFFLINE_AUDIO: "1"
         run: |
-          python browser_scene_renderer.py --script output/why-replies-feel-slow-scene-plan.json --output output/why-replies-feel-slow.mp4
-          test -s output/why-replies-feel-slow.mp4
-          ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,r_frame_rate -of json output/why-replies-feel-slow.mp4
+          python browser_scene_renderer.py --script output/paper-boat-journey-scene-plan.json --output output/paper-boat-journey.mp4
+          test -s output/paper-boat-journey.mp4
+          ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,r_frame_rate -of json output/paper-boat-journey.mp4
 
       - name: Upload the rendered MP4 and AI design evidence
         if: github.ref == 'refs/heads/experiment/story-video-render'
@@ -180,8 +180,8 @@ jobs:
         with:
           name: stick-animate-ai-story-video
           path: |
-            output/why-replies-feel-slow.mp4
-            output/why-replies-feel-slow-scene-plan.json
+            output/paper-boat-journey.mp4
+            output/paper-boat-journey-scene-plan.json
             output/visual-library-manifest.json
             output/visual-library/*.svg
             output/visual-overlay-plan.json
