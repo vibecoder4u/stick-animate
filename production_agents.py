@@ -96,13 +96,30 @@ def _chunked_story_plan(llm: FreeLLM, story: str, title: str, fps: int,
             normalized_scenes.append(scene)
         part_scenes = normalized_scenes
         local_cursor = 0.0
+        repaired_timing = False
         for scene in part_scenes:
+            # Models occasionally omit one or both timing fields despite the
+            # schema instruction. Preserve supplied timing where possible;
+            # otherwise derive a short shot duration from an explicit duration
+            # field or a conservative action-based estimate.
             try:
-                scene_duration = float(scene["end"]) - float(scene["start"])
-            except (KeyError, TypeError, ValueError) as exc:
+                raw_start = scene.get("start", scene.get("start_time", scene.get("start_seconds")))
+                raw_end = scene.get("end", scene.get("end_time", scene.get("end_seconds")))
+                raw_duration = scene.get("duration_seconds", scene.get("duration"))
+                if raw_start is None and raw_end is None:
+                    scene_duration = float(raw_duration) if raw_duration is not None else 6.0
+                elif raw_start is None:
+                    scene_duration = float(raw_end) - local_cursor
+                elif raw_end is None:
+                    scene_duration = float(raw_duration) if raw_duration is not None else 6.0
+                else:
+                    scene_duration = float(raw_end) - float(raw_start)
+            except (TypeError, ValueError) as exc:
                 raise AgentUnavailable(f"Invalid scene timing in story section {index}") from exc
             if not math.isfinite(scene_duration) or scene_duration <= 0:
                 raise AgentUnavailable(f"Non-positive scene duration in story section {index}")
+            if raw_start is None or raw_end is None:
+                repaired_timing = True
             scene["start"] = round(cursor + local_cursor, 3)
             scene["end"] = round(cursor + local_cursor + scene_duration, 3)
             local_cursor += scene_duration
@@ -111,6 +128,10 @@ def _chunked_story_plan(llm: FreeLLM, story: str, title: str, fps: int,
                 scene["shot_design"].setdefault("shot_id", f"section-{index}-shot-{len(scenes)+1}")
             scenes.append(scene)
         cursor = round(cursor + local_cursor, 3)
+        if repaired_timing:
+            plan_timing_note = "Some missing AI timestamps were normalized using explicit duration or a 6-second shot estimate."
+        else:
+            plan_timing_note = None
         for asset in part.get("assets", []) if isinstance(part.get("assets", []), list) else []:
             if isinstance(asset, dict) and asset.get("asset_id") not in {a.get("asset_id") for a in assets}:
                 assets.append(asset)
@@ -126,7 +147,8 @@ def _chunked_story_plan(llm: FreeLLM, story: str, title: str, fps: int,
         "pipeline": "multi-call-groq-story-sections->continuous-ai-storyboard->local-specialists->renderer",
         "provider": "groq", "model": llm.model, "creative_mode": "ai",
         "scene_count": len(scenes), "api_requests": len(chunks),
-        "planning_chunks": len(chunks), "capability_registry_version": capabilities["schema_version"],
+        "planning_chunks": len(chunks), "timing_normalization": plan_timing_note,
+        "capability_registry_version": capabilities["schema_version"],
         "capability_profile": capabilities, "capability_warnings": [],
     }
     return plan
