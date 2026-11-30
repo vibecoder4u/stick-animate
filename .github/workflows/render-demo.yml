@@ -41,8 +41,19 @@ jobs:
       - name: Install FFmpeg
         if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' || github.ref == 'refs/heads/experiment/story-video-render'
         run: |
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg espeak-ng
+          # Retry transient Ubuntu mirror failures instead of failing the render job.
+          for attempt in 1 2 3; do
+            sudo apt-get update && break
+            if [ "$attempt" -eq 3 ]; then
+              echo "::error::apt-get update failed after 3 attempts"
+              exit 1
+            fi
+            sleep $((attempt * 10))
+          done
+          # FFmpeg is mandatory for MP4 output; keep it separate from optional TTS.
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          # Current story render uses offline audio; espeak-ng is optional.
+          sudo apt-get install -y --no-install-recommends espeak-ng || echo "::warning::espeak-ng unavailable; continuing without optional speech package."
 
       - name: Install Python dependencies
         run: |
