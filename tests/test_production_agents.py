@@ -15,6 +15,14 @@ class ProductionAgentTests(unittest.TestCase):
         self.assertTrue(all(scene.get("description") for scene in plan["scenes"]))
 
 
+    def test_story_chunks_preserve_authored_paragraph_boundaries(self):
+        story = "Maya enters the classroom. She opens her notes.\\n\\nThe projector fails. Everyone turns to look.\\n\\nMaya takes a breath."
+        chunks = _story_chunks(story, max_words=110)
+        self.assertEqual(len(chunks), 3)
+        self.assertIn("Maya enters the classroom.", chunks[0])
+        self.assertIn("The projector fails.", chunks[1])
+        self.assertEqual(chunks[2], "Maya takes a breath.")
+
     def test_story_chunks_split_long_scripts_at_sentence_boundaries(self):
         story = " ".join(f"Sentence {i} has enough words to describe a meaningful story beat and its visible action." for i in range(1, 16))
         chunks = _story_chunks(story, max_words=45)
