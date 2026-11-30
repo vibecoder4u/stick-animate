@@ -1,4 +1,4 @@
-name: Render Stick Animate demo
+name: Render Stick Animate demo - attention trap input fix
 
 on:
   push:
