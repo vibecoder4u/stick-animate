@@ -18,7 +18,7 @@ def _story_chunks(story: str, max_words: int = 110) -> list[str]:
     # Keep each authored paragraph as its own planning unit so Groq cannot
     # merge distinct story beats into one underspecified scene.
     for paragraph in paragraphs:
-        sentences = [s.strip() for s in re.split(r"(?<=[.!?])\\s+", paragraph) if s.strip()]
+        sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", paragraph) if s.strip()]
         current: list[str] = []
         count = 0
         for sentence in sentences:
