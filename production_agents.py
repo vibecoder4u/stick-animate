@@ -66,8 +66,31 @@ def _chunked_story_plan(llm: FreeLLM, story: str, title: str, fps: int,
         )
         part = llm.json_completion(system, user, 0.3)
         part_scenes = part.get("scenes")
+        # Some JSON-mode model responses serialize each scene object as a JSON
+        # string inside the scenes array. Normalize that representation without
+        # inventing timings or silently replacing AI-authored content.
+        if isinstance(part_scenes, str):
+            try:
+                part_scenes = json.loads(part_scenes)
+            except json.JSONDecodeError as exc:
+                raise AgentUnavailable(f"Groq returned an invalid scenes JSON value in section {index}") from exc
         if not isinstance(part_scenes, list) or not part_scenes:
             raise AgentUnavailable(f"Groq returned no scenes for story section {index}/{len(chunks)}")
+        normalized_scenes = []
+        for scene_index, scene in enumerate(part_scenes, 1):
+            if isinstance(scene, str):
+                try:
+                    scene = json.loads(scene)
+                except json.JSONDecodeError as exc:
+                    raise AgentUnavailable(
+                        f"Groq scene {scene_index} in section {index} was text, not a scene object"
+                    ) from exc
+            if not isinstance(scene, dict):
+                raise AgentUnavailable(
+                    f"Groq scene {scene_index} in section {index} must be a JSON object"
+                )
+            normalized_scenes.append(scene)
+        part_scenes = normalized_scenes
         local_cursor = 0.0
         for scene in part_scenes:
             try:
