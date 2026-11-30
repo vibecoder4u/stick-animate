@@ -155,8 +155,8 @@ jobs:
           GROQ_MODEL: openai/gpt-oss-120b
         run: |
           test -n "$GROQ_API_KEY" || (echo "GROQ_API_KEY repository secret is required; refusing deterministic fallback." && exit 1)
-          python stick_animate.py --story-file proof-inputs/why-replies-feel-slow.txt --duration-mode auto --title "Why Your Brain Replays Embarrassing Moments at Night" --output output/why-replies-feel-slow.mp4 --validate-only
-          test -s output/why-replies-feel-slow-scene-plan.json
+          python stick_animate.py --story-file proof-inputs/why-replies-feel-slow.txt --duration-mode auto --title "The Paper Boat That Crossed the City" --output output/paper-boat-journey.mp4 --validate-only
+          test -s output/paper-boat-journey-scene-plan.json
           python - <<'PY'
           import json
           p=json.load(open("output/why-replies-feel-slow-scene-plan.json", encoding="utf-8"))
