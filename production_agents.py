@@ -11,7 +11,7 @@ from capability_registry import capability_profile
 
 def _story_chunks(story: str, max_words: int = 110) -> list[str]:
     """Split a script into compact, ordered narrative units for bounded AI calls."""
-    sentences = [s.strip() for s in re.split(r"(?<=[.!?])\\s+", story.strip()) if s.strip()]
+    sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", story.strip()) if s.strip()]
     if not sentences:
         raise ValueError("Story is empty")
     chunks: list[str] = []
