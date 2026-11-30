@@ -34,7 +34,7 @@ class ProductionAgentTests(unittest.TestCase):
                     {"start": 0, "end": 3, "description": f"Section {len(self.calls)} begins", "environment": "city"},
                     {"start": 3, "end": 6, "description": f"Section {len(self.calls)} continues", "environment": "city"},
                 ]}
-        story = " ".join(f"Beat {i} shows the protagonist taking a distinct action." for i in range(1, 13))
+        story = " ".join(f"Beat {i} shows the protagonist taking a distinct action." for i in range(1, 25))
         llm = ChunkLLM()
         capabilities = {"schema_version": 1, "characters": {"native_species": ["human"]},
                         "environments": {"animated_backgrounds": ["beach"]}}
