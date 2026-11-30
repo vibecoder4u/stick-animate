@@ -58,7 +58,7 @@ class ProductionAgentTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "numeric"):
             _validate_plan(plan)
 
-    def test_short_ai_outline_recovers_to_full_local_storyboard(self):
+    def test_incomplete_ai_storyboard_fails_without_deterministic_substitution(self):
         story = ("Alex lived near a big forest, but he had no friends. Every day, he walked alone. "
                  "One day, he tripped and his apples rolled everywhere. \"Oh no, I have to do everything "
                  "alone again,\" he said. Then a small hand picked up an apple. \"You dropped this! "
@@ -77,13 +77,8 @@ class ProductionAgentTests(unittest.TestCase):
                             {"start": 3, "end": 6, "description": "Milo arrives"},
                             {"start": 6, "end": 9, "description": "Friends go home"},
                         ]}
-        plan = design_production(story, title="Alex and the Forest of Friends", llm=ShortOutline())
-        self.assertGreaterEqual(len(plan["scenes"]), 9)
-        self.assertEqual(plan["design_metadata"]["creative_mode"], "hybrid_storyboard_recovery")
-        self.assertIn("monkey", " ".join(str(s.get("actor", {})) for s in plan["scenes"]))
-        self.assertIn("turtle", " ".join(str(s.get("actor", {})) for s in plan["scenes"]))
-        self.assertIn("bear", " ".join(str(s.get("actor", {})) for s in plan["scenes"]))
-        self.assertTrue(any(s.get("props") for s in plan["scenes"]))
+        with self.assertRaisesRegex(Exception, "refusing to substitute deterministic scenes"):
+            design_production(story, title="Alex and the Forest of Friends", llm=ShortOutline())
 
     def test_ai_plan_must_cover_each_script_paragraph(self):
         story = "Alex meets Milo.\n\nThey rescue Tia.\n\nBruno helps move the tree."
