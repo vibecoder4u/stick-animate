@@ -3,6 +3,7 @@ from __future__ import annotations
 """Single-call Groq adapter with payload limits, pacing and usage telemetry."""
 import json
 import os
+import re
 import time
 import urllib.error
 import urllib.request
@@ -51,10 +52,25 @@ class FreeLLM:
                         result = json.loads(response.read().decode("utf-8"))
                         record_response(result.get("usage"), response.headers, response.status)
                     write_metrics()
-                    content = result["choices"][0]["message"]["content"]
-                    parsed = json.loads(content)
+                    message = result["choices"][0]["message"]
+                    content = message.get("content")
+                    if isinstance(content, list):
+                        content = "".join(
+                            item.get("text", "") for item in content
+                            if isinstance(item, dict) and item.get("type") == "text"
+                        )
+                    if not isinstance(content, str) or not content.strip():
+                        raise ValueError("Model returned empty or non-text JSON content")
+                    cleaned = content.strip()
+                    if cleaned.startswith("```"):
+                        cleaned = re.sub(r"^\`\`\`(?:json)?\s*|\s*\`\`\`$", "", cleaned, flags=re.IGNORECASE)
+                    parsed = json.loads(cleaned)
+                    # Some compatible reasoning models return the requested
+                    # scene list as a top-level JSON array despite json_object mode.
+                    if isinstance(parsed, list):
+                        parsed = {"scenes": parsed}
                     if not isinstance(parsed, dict):
-                        raise ValueError("Model response must be a JSON object")
+                        raise ValueError(f"Model response must be a JSON object, got {type(parsed).__name__}")
                     return parsed
                 except urllib.error.HTTPError as exc:
                     detail = exc.read(2000).decode("utf-8", errors="replace").strip()
