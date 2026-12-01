@@ -32,6 +32,7 @@ class FreeLLM:
             "model": self.model,
             "temperature": temperature,
             "max_completion_tokens": self.max_completion_tokens,
+            "response_format": {"type": "json_object"},
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
         }
         body = json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
