@@ -180,7 +180,7 @@ def _run_visual_concept_director(plan: dict[str, Any], story: str, llm: FreeLLM)
         "that add meaning; do not decorate every shot. Preserve scene order and do not invent plot events."
     )
     user = json.dumps({"script": story, "planned_scenes": scene_context}, ensure_ascii=False)
-    concepts = llm.json_completion(system, user, 0.45)
+    concepts = llm.json_completion(system, user, 0.45, completion_tokens=1800)
     entries = concepts.get("scene_overlays", [])
     if not isinstance(entries, list):
         raise ValueError("Visual concept director must return a scene_overlays array")
@@ -242,39 +242,29 @@ def design_production(story: str, duration: float | None = None, title: str = "U
             "natural_duration_seconds": plan["duration"]})
         return plan
     capabilities = capability_profile()
-    capability_context = json.dumps(capabilities, sort_keys=True)
+    # Keep the input compact so a larger completion budget remains available for the actual storyboard.
     system = (
-        "You are a professional animation storyboard director. Convert this exact script into a renderer-ready visual story. "
-        "The video must SHOW what the narration says, not use generic character shots or unrelated decoration. "
-        "Return JSON only: title,size,fps,duration,scenes,assets. Canvas 1280x720, 24fps. "
-        "For scripts over 60 words create at least 8 shots and normally one shot per 1-2 sentence beats. "
-        "Every non-empty paragraph is a narrative unit; cover each paragraph, preserve event order, dialogue, ending and moral. "
-        "Split sentences when they contain multiple visible actions. Never summarize a long story into a few generic shots. "
-        "Each scene needs start,end,environment,description,caption,narration,camera,shot_design,actors. "
-        "Narration must be the exact corresponding script excerpt or a faithful short excerpt. Description must tell an artist "
-        "what to draw: named people present, their physical action, location, props, interaction and readable emotion. "
-        "A viewer should understand the scene even with sound muted. Use scene-specific settings and props; avoid repeating "
-        "the same background unless the story stays in that location. Vary wide, medium, close-up and over-shoulder shots. "
-        "For every named human in the script, create a persistent actor manifest with name, species='human', distinct visual_description, "
-        "visual_design, wardrobe, expression, scale and normalized keyframes (t 0..1, x,y,pose,facing). Put each person in the "
-        "scenes where their actions are narrated. Use multiple actors for interactions. Never replace human characters with animals, "
-        "a single generic protagonist, or silhouettes. For the seven-person test story, all seven named people must be drawable "
-        "and visible in relevant scenes. Use age-appropriate scale for children. "
-        "Show literal actions first: phone and social feed for online comparison; report cards for school marks; workplace for promotion; "
-        "family conversation for family pressure; two trains on separate tracks for the train metaphor. These examples are fidelity "
-        "guidance, not reusable fixed scenes. Metaphors should clarify the narration and must not replace literal story events. "
-        "Add story-specific props, environments, camera, lighting, weather and continuity. Each shot has a distinct visible action. "
-        "Timing is natural per beat; do not divide duration evenly or compress arbitrarily. Timeline starts at zero, continuous, no gaps "
-        "or overlaps; duration equals final scene end. For each actor include species and a visual design suitable for native rig rendering. "
-        "For unsupported creatures/props/vehicles/original backgrounds, include assets with asset_id,name,kind,visual_description,visual_design; "
-        "reference the asset_id from the scene/actor. For concept-led explanatory lines, use 0-2 relevant visual_overlays per scene. "
-        "If no catalog symbol fits, author visual_design with name,description and 4-20 vector elements (circle,ellipse,rect,round_rect,line,"
-        "polygon,polyline,text) on a 0..128 coordinate canvas; no SVG, code, URL or external images. Keep overlays away from faces and captions. "
-        "Only use capabilities listed here; never claim unsupported animation. " + capability_context
+        "You are a professional animation storyboard director. Return ONE valid JSON object only; no markdown. "
+        "Schema: title,size,fps,duration,scenes,assets. Canvas 1280x720, 24fps. "
+        "For a script over 60 words create at least 15 concise shots; otherwise create enough shots to show every action. "
+        "Cover the complete script in order. Split sentences with multiple visible actions. Never summarize into a generic montage. "
+        "Each scene: start,end,environment,description,caption,narration,camera,shot_design,actors. "
+        "Narration is an exact short excerpt from the corresponding script beat. Description states who does what, where, "
+        "with which prop, to whom, and the visible emotion. The shot must make sense muted. "
+        "Use specific settings and props; vary wide/medium/close/over-shoulder shots. Metaphors may clarify but never replace "
+        "literal events. Use multiple actors for interactions. "
+        "Every named human must have a drawable actor manifest with name,species='human',visual_description,visual_design, "
+        "wardrobe,expression,scale,keyframes. Keep descriptions and manifests concise; repeat only the actors visible in that shot. "
+        "No generic protagonist, animals replacing humans, or unrelated stock scenes. "
+        "Every scene has continuous numeric start/end times; timeline begins at 0, no gaps or overlaps, duration is final end. "
+        "Add assets only for essential unsupported props/vehicles/backgrounds, with asset_id,name,kind,visual_description,visual_design. "
+        "For concept-led beats add at most one relevant visual_overlay per scene. Custom visual_design has name,description and "
+        "4-8 vector elements from circle,ellipse,rect,round_rect,line,polygon,polyline,text on a 0..128 canvas. "
+        "Do not output commentary, explanations, or truncated JSON. Keep the complete object compact enough to finish."
     )
     user = f"TITLE: {title}\nDURATION_POLICY: {duration_mode}\nSOFT_TARGET_SECONDS: {duration or 'none'}\nFPS: {fps}\nSCRIPT:\n{story}"
     try:
-        plan = llm.json_completion(system, user, 0.35)
+        plan = llm.json_completion(system, user, 0.35, completion_tokens=3800)
         _validate_plan(plan, duration, fps, duration_mode, story)
         custom_concepts = _run_visual_concept_director(plan, story, llm)
         plan["design_metadata"].update({"designer": "groq-script-planner+visual-concept-director-v1",
