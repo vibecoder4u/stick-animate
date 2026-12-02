@@ -130,6 +130,87 @@ def _validate_plan(plan: dict[str, Any], duration: float | None = None, fps: int
     plan["design_metadata"]["natural_duration_seconds"] = natural_duration
     return natural_duration
 
+def _needs_original_visual_metaphor(story: str) -> bool:
+    terms = ("attention", "anxiety", "memory", "fear", "loneliness", "trust",
+             "confidence", "pressure", "illusion", "perception", "habit",
+             "motivation", "intelligence", "overthinking", "stress", "emotion",
+             "decision", "freedom", "thought", "mind", "brain", "identity")
+    lowered = story.lower()
+    return any(re.search(r"(?<!\\w)" + re.escape(term) + r"(?!\\w)", lowered) for term in terms)
+
+
+def _run_visual_concept_director(plan: dict[str, Any], story: str, llm: FreeLLM) -> int:
+    """Use a focused second AI pass for original symbolic artwork, not another storyboard."""
+    scene_context = [{
+        "scene_index": index,
+        "description": str(scene.get("description", "")),
+        "narration": str(scene.get("narration", scene.get("voiceover", ""))),
+        "shot_type": (scene.get("shot_design") or {}).get("shot_type", ""),
+        "existing_overlays": scene.get("visual_overlays", []),
+    } for index, scene in enumerate(plan.get("scenes", []))]
+    system = (
+        "You are the visual-concept artist at an animation studio. This is a dedicated second-stage art-direction task, "
+        "not a storyboard summary. Read the complete script and the already-planned shots. Return JSON only with one key: "
+        "scene_overlays, an array of objects containing scene_index and visual_overlays. Each visual overlay contains "
+        "asset, visual_type, text, start, end, position, enter, exit, and visual_design. "
+        "For abstract ideas, metaphors, psychology, invisible forces or concepts that cannot be shown literally, invent "
+        "an original, recognizable illustration as a structured vector blueprint. Do not use a generic brain/lightbulb "
+        "or a catalog sticker when it does not precisely communicate the idea. If the script contains attention, habits, "
+        "memory, anxiety, fear, identity, pressure, motivation or similar concepts, create at least one original custom "
+        "blueprint that expresses a specific metaphor from this script. Each visual_design must contain name, description, "
+        "and elements with 4-20 meaningful shapes. Allowed types: circle, ellipse, rect, round_rect, line, polygon, "
+        "polyline, text. Use a 0..128 coordinate system. Use geometry keys x,y,r for circle; x,y,width,height for ellipse "
+        "and rect; x,y,width,height,rx for round_rect; x1,y1,x2,y2 for line; points:[[x,y],...] for polygon/polyline; "
+        "x,y,text,font_size for text. Each element may include fill and stroke as #RRGGBB or none, and stroke_width. "
+        "Build a coherent metaphor from multiple shapes, not a lone icon. Use no SVG markup, code, URLs or external images. "
+        "Position overlays away from important faces and captions. Use normalized timing and position. Include only visuals "
+        "that add meaning; do not decorate every shot. Preserve scene order and do not invent plot events."
+    )
+    user = json.dumps({"script": story, "planned_scenes": scene_context}, ensure_ascii=False)
+    concepts = llm.json_completion(system, user, 0.45)
+    entries = concepts.get("scene_overlays", [])
+    if not isinstance(entries, list):
+        raise ValueError("Visual concept director must return a scene_overlays array")
+    created = 0
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        try:
+            index = int(entry.get("scene_index", -1))
+        except (TypeError, ValueError):
+            continue
+        if index < 0 or index >= len(plan["scenes"]):
+            continue
+        overlays = entry.get("visual_overlays", [])
+        if not isinstance(overlays, list):
+            continue
+        for overlay in overlays:
+            if not isinstance(overlay, dict):
+                continue
+            blueprint = overlay.get("visual_design") or overlay.get("drawing_blueprint")
+            if isinstance(blueprint, dict):
+                elements = blueprint.get("elements", [])
+                if not isinstance(elements, list) or not 4 <= len(elements) <= 20:
+                    continue
+                overlay.setdefault("asset", "custom_concept")
+                overlay.setdefault("visual_type", "sticker")
+                overlay.setdefault("text", "")
+                overlay.setdefault("start", 0.18)
+                overlay.setdefault("end", 0.86)
+                overlay.setdefault("position", {"x": 0.72, "y": 0.34})
+                overlay.setdefault("enter", "slide_up")
+                overlay.setdefault("exit", "slide_left")
+                overlay.setdefault("transition_in", 0.18)
+                overlay.setdefault("transition_out", 0.18)
+                plan["scenes"][index].setdefault("visual_overlays", []).append(overlay)
+                created += 1
+            else:
+                plan["scenes"][index].setdefault("visual_overlays", []).append(overlay)
+    if _needs_original_visual_metaphor(story) and created == 0:
+        raise ValueError("Visual concept director returned no original vector metaphor for a concept-led script")
+    return created
+
+
 def design_production(story: str, duration: float | None = None, title: str = "Untitled Story",
                       fps: int = 24, llm: FreeLLM | None = None,
                       duration_mode: str = "auto") -> dict[str, Any]:
@@ -180,10 +261,13 @@ def design_production(story: str, duration: float | None = None, title: str = "U
     try:
         plan = llm.json_completion(system, user, 0.35)
         _validate_plan(plan, duration, fps, duration_mode, story)
-        plan["design_metadata"].update({"designer": "groq-master-planner-v2",
-            "pipeline": "single-groq-plan->local-specialists->renderer", "provider": "groq",
-            "model": llm.model, "creative_mode": "ai", "scene_count": len(plan["scenes"]),
-            "api_requests": 1, "capability_registry_version": capabilities["schema_version"],
+        custom_concepts = _run_visual_concept_director(plan, story, llm)
+        plan["design_metadata"].update({"designer": "groq-script-planner+visual-concept-director-v1",
+            "pipeline": "groq-script-plan->groq-visual-concepts->local-artwork-compiler->renderer",
+            "provider": "groq", "model": llm.model, "creative_mode": "ai",
+            "scene_count": len(plan["scenes"]), "api_requests": 2,
+            "custom_visual_concepts": custom_concepts,
+            "capability_registry_version": capabilities["schema_version"],
             "capability_profile": capabilities, "capability_warnings": []})
         return plan
     except (AgentUnavailable, ValueError, TypeError, KeyError) as exc:
