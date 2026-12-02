@@ -4,6 +4,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 ROOT=Path(__file__).resolve().parent
 RUNTIME=ROOT/"html_motion_runtime.js"
+ILLUSTRATED_RUNTIME=ROOT/"illustrated_scene_runtime.js"
 TEMPLATE=r"""<!doctype html><html><head><meta charset="utf-8"><style>
 *{box-sizing:border-box}html,body{margin:0;width:1280px;height:720px;overflow:hidden;background:#101a26;font-family:Arial,sans-serif}
 #stage{position:relative;width:1280px;height:720px;overflow:hidden;background:#101a26;color:#f7f4ed}
@@ -26,12 +27,13 @@ def load_plan(path):
   end=stop
  if abs(end-data["duration"])>.02: raise ValueError("Scenes must cover full duration")
  return data
-def render(script,output,fps=None):
+def render(script,output,fps=None,renderer="illustrated"):
  plan=load_plan(script)
  if fps: plan["fps"]=fps
- if not RUNTIME.is_file(): raise FileNotFoundError("HTML animation runtime is missing: "+str(RUNTIME))
+ runtime_path=ILLUSTRATED_RUNTIME if renderer=="illustrated" else RUNTIME
+ if not runtime_path.is_file(): raise FileNotFoundError("HTML animation runtime is missing: "+str(runtime_path))
  output=Path(output);output.parent.mkdir(parents=True,exist_ok=True);html_path=output.with_suffix(".html")
- runtime=RUNTIME.read_text(encoding="utf-8").replace("__PLAN__",json.dumps(plan,ensure_ascii=False).replace("</","<\\/"))
+ runtime=runtime_path.read_text(encoding="utf-8").replace("__PLAN__",json.dumps(plan,ensure_ascii=False).replace("</","<\\/"))
  html_path.write_text(TEMPLATE.replace("__RUNTIME__",runtime),encoding="utf-8")
  frames=Path(tempfile.mkdtemp(prefix="html-cartoon-"));count=round(plan["duration"]*plan["fps"])
  try:
@@ -45,6 +47,6 @@ def render(script,output,fps=None):
  finally: shutil.rmtree(frames,ignore_errors=True)
  return output
 def main():
- ap=argparse.ArgumentParser(description="HTML/SVG articulated cartoon animation renderer");ap.add_argument("--script",required=True);ap.add_argument("--output",required=True);ap.add_argument("--fps",type=int)
- a=ap.parse_args();out=render(a.script,a.output,a.fps);print("Rendered",out,out.stat().st_size,"bytes")
+ ap=argparse.ArgumentParser(description="HTML/SVG articulated cartoon animation renderer");ap.add_argument("--script",required=True);ap.add_argument("--output",required=True);ap.add_argument("--fps",type=int);ap.add_argument("--renderer",choices=("illustrated","legacy"),default="illustrated")
+ a=ap.parse_args();out=render(a.script,a.output,a.fps,a.renderer);print("Rendered",out,out.stat().st_size,"bytes")
 if __name__=="__main__": main()
