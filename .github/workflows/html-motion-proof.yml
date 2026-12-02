@@ -1,7 +1,7 @@
 name: HTML Motion Studio proof
 on:
   push:
-    branches: [experiment/html-motion-studio]
+    branches: [experiment/html-motion-studio, feature/html-cartoon-animation-v1]
   workflow_dispatch:
   pull_request:
     branches: [main]
