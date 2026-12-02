@@ -33,6 +33,92 @@ def _story_chunks(story: str, max_words: int = 35) -> list[str]:
     return chunks
 
 
+def _expand_compact_scene(raw: dict[str, Any], section_index: int) -> dict[str, Any]:
+    """Expand Groq's small scene contract into the renderer's established scene schema."""
+    scene = dict(raw)
+    scene.setdefault("description", scene.get("action", "A story-specific action unfolds."))
+    scene.setdefault("environment", "interior")
+    scene.setdefault("caption", str(scene["description"])[:92].upper())
+    camera_name = scene.get("camera", "medium")
+    if isinstance(camera_name, str):
+        camera_presets = {
+            "wide": {"zoom_start": 1.0, "zoom_end": 1.035, "pan": 0.0},
+            "medium": {"zoom_start": 1.01, "zoom_end": 1.055, "pan": 0.025},
+            "close": {"zoom_start": 1.04, "zoom_end": 1.09, "pan": 0.0},
+            "over_shoulder": {"zoom_start": 1.015, "zoom_end": 1.05, "pan": -0.035},
+        }
+        scene["camera"] = dict(camera_presets.get(camera_name.lower(), camera_presets["medium"]))
+        scene["camera"]["shot_type"] = camera_name.lower()
+    elif not isinstance(camera_name, dict):
+        scene["camera"] = {"zoom_start": 1.01, "zoom_end": 1.055, "pan": 0.0}
+    scene.setdefault("shot_design", {
+        "shot_id": f"section-{section_index}-shot-1", "shot_type": "group_action",
+        "location": scene["environment"], "visual_focus": "script_specific_action",
+        "primary_action": "show_the_described_interaction", "lighting_mood": "story_motivated",
+        "continuity_from_previous": "preserve_character_identity_and_story_location",
+    })
+    actors = scene.get("actors", [])
+    if not isinstance(actors, list):
+        actors = []
+    if len(actors) > 7:
+        actors = actors[:7]
+    expanded = []
+    for index, item in enumerate(actors):
+        if not isinstance(item, dict):
+            continue
+        actor = dict(item)
+        name = str(actor.get("name") or f"Character {index + 1}")
+        appearance = str(actor.get("appearance") or actor.get("visual_description") or "distinct story character")
+        actor["name"] = name
+        actor.setdefault("character_id", re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_") or f"character_{index+1}")
+        actor.setdefault("species", "human")
+        actor.setdefault("visual_description", appearance)
+        actor.setdefault("visual_design", appearance)
+        actor.setdefault("scale", 0.82 if len(actors) > 5 else 1.0)
+        actor.setdefault("expression", actor.get("emotion", "neutral"))
+        actor.setdefault("wardrobe", "")
+        frames = actor.get("keyframes")
+        if not isinstance(frames, list) or len(frames) < 2:
+            poses = actor.get("poses", [])
+            if not isinstance(poses, list):
+                poses = [str(poses), str(poses)]
+            poses = (poses + [str(actor.get("action") or "idle")] * 2)[:2]
+            # Spread group members across two rows so a seven-person scene remains legible.
+            x = 105 + (index % 4) * 355
+            y = 565 if index < 4 else 455
+            frames = [
+                {"t": 0.0, "x": x - 12, "y": y, "pose": str(poses[0]), "facing": 1},
+                {"t": 1.0, "x": x + 12, "y": y, "pose": str(poses[1]), "facing": 1},
+            ]
+        else:
+            frames = [dict(frame) if isinstance(frame, dict) else {} for frame in frames[:2]]
+            for frame_index, frame in enumerate(frames):
+                frame.setdefault("t", float(frame_index))
+                x = 105 + (index % 4) * 355
+                y = 565 if index < 4 else 455
+                frame.setdefault("x", x + (24 if frame_index else -24))
+                frame.setdefault("y", y)
+                frame.setdefault("pose", str(actor.get("action") or "idle"))
+                frame.setdefault("facing", 1)
+        actor["keyframes"] = frames
+        expanded.append(actor)
+    scene["actors"] = expanded
+    if expanded:
+        scene["actor"] = expanded[0]
+    props = scene.get("props", [])
+    if isinstance(props, list):
+        scene["props"] = [
+            ({"type": str(p.get("name") or p.get("type") or "prop"), "action": p.get("action", ""),
+              "x": 0.52, "y": 0.82} if isinstance(p, dict) else
+             {"type": str(p), "x": 0.52, "y": 0.82})
+            for p in props[:3]
+        ]
+    else:
+        scene["props"] = []
+    scene["visual_overlays"] = scene.get("visual_overlays", [])
+    return scene
+
+
 def _chunked_story_plan(llm: FreeLLM, story: str, title: str, fps: int,
                         duration: float | None, duration_mode: str,
                         capabilities: dict[str, Any]) -> dict[str, Any]:
@@ -45,21 +131,18 @@ def _chunked_story_plan(llm: FreeLLM, story: str, title: str, fps: int,
     cursor = 0.0
     continuity = "No previous section; establish the protagonist and story world."
     system = (
-        "You are a professional 2D animation storyboard and motion director. "
-        "Return ONLY one valid JSON object: {scenes:[...]}. Plan ONLY the supplied script section, "
-        "not the whole story. This section is one authored paragraph (or a continuation of an unusually long paragraph): create EXACTLY ONE concise scene for this section. Each section is deliberately short; do not create multiple shots in one response. Never collapse events from different sections or add generic filler. "
-        "Keep recurring characters visually consistent with the continuity note. Do not invent events. "
-        "Each scene: start,end,environment,description,caption,camera,shot_design,actors,props,visual_overlays. "
-        "Each actor: name,species,visual_description,visual_design,scale,accent_rgb,wardrobe,expression,keyframes. "
-        "Keyframes use normalized t 0..1 and x,y,pose,facing. Show interactions with multiple actors. "
-        "Use concrete acting, gestures, movement, meaningful framing and story-specific props. "
-        "Camera: zoom_start,zoom_end,pan. shot_design: shot_id,shot_type,location,visual_focus,primary_action,lighting_mood,continuity_from_previous. "
-        "Scenes start at 0 and form a continuous local timeline; use natural durations, not equal divisions. "
-        "Captions are short, readable, and specific. Add visual_overlays only when they clarify a concept. "
-        "For an unsupported species include a compact anatomy-aware visual_design blueprint; never substitute a human. "
-        "Do not claim dynamic backgrounds except these supported environments: " + ", ".join(animated_backgrounds) + ". "
-        "Native species: " + ", ".join(native_species) + ". Canvas 1280x720; use renderer-supported vector/local assets only. "
-        "Keep JSON extremely compact: one scene only, actors array, props array, visual_overlays array (empty unless essential), camera object and shot_design object. No assets unless an indispensable unique object is required. No prose outside JSON."
+        "You are a visual storyboard director for a 2D animation engine. Return ONE valid compact JSON object only. "
+        "Plan exactly ONE scene for the supplied script section; preserve its actual events and named characters. "
+        "Use UP TO SEVEN actors when the script requires a group or interaction; never omit a relevant character just to shorten output. "
+        "Do not add characters who are not present. Keep each actor compact: name, species, appearance, emotion, action, "
+        "and poses (two short strings: beginning and ending). Give every actor a distinct appearance and action. "
+        "Include up to 3 important props as {name,action}. Include a specific environment, short scene description, "
+        "and camera as one of: wide, medium, close, over_shoulder. "
+        "No timestamps, visual blueprints, long descriptions, assets, overlays, shot_design, or explanations. "
+        "Keep the complete JSON response below 700 tokens. "
+        "Supported native species: " + ", ".join(native_species) + ". "
+        "Do not claim animated backgrounds except: " + ", ".join(animated_backgrounds) + ". "
+        "Never replace a named animal with a human. No Markdown; JSON only."
     )
     for index, chunk in enumerate(chunks, 1):
         user = (
@@ -69,7 +152,12 @@ def _chunked_story_plan(llm: FreeLLM, story: str, title: str, fps: int,
             f"SCRIPT SECTION (preserve every event and named character):\n{chunk}"
         )
         part = llm.json_completion(system, user, 0.3)
-        part_scenes = part.get("scenes")
+        # Accept the compact single-scene contract; retain compatibility with
+        # older model responses that already return a scenes array.
+        if isinstance(part, dict) and "scenes" not in part:
+            part_scenes = [_expand_compact_scene(part, index)]
+        else:
+            part_scenes = part.get("scenes") if isinstance(part, dict) else None
         # Some JSON-mode model responses serialize each scene object as a JSON
         # string inside the scenes array. Normalize that representation without
         # inventing timings or silently replacing AI-authored content.
