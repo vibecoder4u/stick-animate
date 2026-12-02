@@ -1,6 +1,6 @@
 import unittest
 from unittest.mock import patch
-from production_agents import _validate_plan, design_production
+from production_agents import _plan_story_in_chunks, _validate_plan, design_production
 from agent_runtime import FreeLLM
 
 class ProductionAgentTests(unittest.TestCase):
@@ -176,6 +176,38 @@ class ProductionAgentTests(unittest.TestCase):
         self.assertEqual(plan["design_metadata"]["api_requests"], 2)
         self.assertEqual(plan["design_metadata"]["custom_visual_concepts"], 1)
         self.assertEqual(len(plan["scenes"][1]["visual_overlays"]), 1)
+
+
+    def test_chunked_storyboard_repairs_model_timing_and_extracts_cast(self):
+        import json
+
+        class ChunkLLM:
+            def __init__(self):
+                self.calls = 0
+                self.cast = []
+            def json_completion(self, system, user, temperature, completion_tokens=None):
+                self.calls += 1
+                self.cast = json.loads(user)["full_cast_names"]
+                return {"scenes": [
+                    {"start": 0, "end": 2, "description": "Aarav compares his career"},
+                    {"start": 3, "end": 5, "description": "Meera scrolls social media"},
+                    {"start": 4, "end": 7, "description": "Rohan talks with his parents"},
+                ], "assets": []}
+
+        llm = ChunkLLM()
+        plan = _plan_story_in_chunks(
+            llm,
+            "Aarav is 29 and compares his career. Meera is 28 and scrolls social media. Rohan is 30 and feels family pressure.",
+            "The Comparison Trap",
+            24,
+        )
+        self.assertEqual(llm.calls, 1)
+        self.assertEqual(llm.cast, ["Aarav", "Meera", "Rohan"])
+        self.assertEqual(
+            [(scene["start"], scene["end"]) for scene in plan["scenes"]],
+            [(0.0, 2.0), (2.0, 4.0), (4.0, 7.0)],
+        )
+        self.assertEqual(plan["duration"], 7.0)
 
 if __name__ == "__main__":
     unittest.main()
