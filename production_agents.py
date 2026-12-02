@@ -143,6 +143,82 @@ def _validate_plan(plan: dict[str, Any], duration: float | None = None, fps: int
     plan["design_metadata"]["natural_duration_seconds"] = natural_duration
     return natural_duration
 
+
+def _split_story_chunks(story: str, max_words: int = 115) -> list[str]:
+    """Split long scripts into small ordered units so no single Groq response must hold the whole film."""
+    sentences = [part.strip() for part in re.split(r"(?<=[.!?])\\s+", story.strip()) if part.strip()]
+    chunks: list[str] = []
+    current: list[str] = []
+    count = 0
+    for sentence in sentences:
+        words = len(re.findall(r"[a-z0-9']+", sentence.lower()))
+        if current and count + words > max_words:
+            chunks.append(" ".join(current))
+            current, count = [], 0
+        current.append(sentence)
+        count += words
+    if current:
+        chunks.append(" ".join(current))
+    return chunks or [story.strip()]
+
+
+def _plan_story_in_chunks(llm: FreeLLM, story: str, title: str, fps: int) -> dict[str, Any]:
+    """Ask Groq for compact consecutive storyboard sections, then join them locally."""
+    chunks = _split_story_chunks(story)
+    named_people = sorted(set(
+        re.findall(r"\\b([A-Z][a-z]+)\\s+is\\s+\\d{1,2}\\b", story)
+        + re.findall(r"\\b(?:Twelve|Thirteen|Fourteen|Ten|Eleven|Nine|Eight|Seven|Six|Five|Four|Three|Two|One)-year-old\\s+([A-Z][a-z]+)\\b", story)
+    ))
+    system = (
+        "You are a professional storyboard director. Return compact valid JSON only: "
+        "{scenes:[...] ,assets:[]}. Plan ONLY the supplied script section, in its exact order. "
+        "Create 3-5 distinct shots for this section; never summarize multiple actions into one montage. "
+        "Each scene fields: start,end,environment,description,caption,narration,camera,shot_design,actors. "
+        "Use local section timestamps starting at 0 with continuous timing. Narration must quote a short exact excerpt. "
+        "Descriptions must show the literal action, person, setting, prop, recipient and visible emotion; understandable muted. "
+        "Use named human actors from the cast list when they appear; each actor manifest needs name,species='human',"
+        "visual_description,visual_design,wardrobe,expression,scale,keyframes. Keep manifests concise and consistent. "
+        "No animals replacing people, generic stock scenes or unrelated metaphors. Add only essential custom assets. "
+        "Keep JSON very compact: no prose outside JSON, concise values, no redundant keys."
+    )
+    all_scenes: list[dict[str, Any]] = []
+    all_assets: list[dict[str, Any]] = []
+    cursor = 0.0
+    for index, chunk in enumerate(chunks):
+        user = json.dumps({
+            "title": title, "section": f"{index + 1}/{len(chunks)}",
+            "full_cast_names": named_people, "script_section": chunk,
+            "fps": fps, "canvas": [1280, 720],
+            "continuity": "Continue the same people, clothing and visual style across sections."
+        }, ensure_ascii=False, separators=(",", ":"))
+        part = llm.json_completion(system, user, 0.25, completion_tokens=1400)
+        scenes = part.get("scenes")
+        if not isinstance(scenes, list) or not scenes:
+            raise ValueError(f"Storyboard section {index + 1}/{len(chunks)} returned no scenes")
+        scenes.sort(key=lambda item: float(item["start"]))
+        local_start = float(scenes[0]["start"])
+        local_cursor = 0.0
+        for scene in scenes:
+            start, end = float(scene["start"]) - local_start, float(scene["end"]) - local_start
+            if end <= start or start > local_cursor + 0.25 or start < local_cursor - 0.02:
+                raise ValueError(f"Storyboard section {index + 1} returned invalid local timing")
+            scene["start"] = round(cursor + local_cursor, 3)
+            scene["end"] = round(cursor + end, 3)
+            local_cursor = end
+            all_scenes.append(scene)
+        cursor += local_cursor
+        if isinstance(part.get("assets"), list):
+            all_assets.extend(part["assets"])
+    # De-duplicate shared assets while retaining first-seen order.
+    unique_assets: dict[str, dict[str, Any]] = {}
+    for asset in all_assets:
+        if isinstance(asset, dict):
+            key = str(asset.get("asset_id") or asset.get("name") or len(unique_assets))
+            unique_assets.setdefault(key, asset)
+    return {"title": title, "size": [1280, 720], "fps": fps,
+            "duration": round(cursor, 3), "scenes": all_scenes,
+            "assets": list(unique_assets.values())}
+
 def _needs_original_visual_metaphor(story: str) -> bool:
     terms = ("attention", "anxiety", "memory", "fear", "loneliness", "trust",
              "confidence", "pressure", "illusion", "perception", "habit",
@@ -242,29 +318,10 @@ def design_production(story: str, duration: float | None = None, title: str = "U
             "natural_duration_seconds": plan["duration"]})
         return plan
     capabilities = capability_profile()
-    # Keep the input compact so a larger completion budget remains available for the actual storyboard.
-    system = (
-        "You are a professional animation storyboard director. Return ONE valid JSON object only; no markdown. "
-        "Schema: title,size,fps,duration,scenes,assets. Canvas 1280x720, 24fps. "
-        "For a script over 60 words create at least 15 concise shots; otherwise create enough shots to show every action. "
-        "Cover the complete script in order. Split sentences with multiple visible actions. Never summarize into a generic montage. "
-        "Each scene: start,end,environment,description,caption,narration,camera,shot_design,actors. "
-        "Narration is an exact short excerpt from the corresponding script beat. Description states who does what, where, "
-        "with which prop, to whom, and the visible emotion. The shot must make sense muted. "
-        "Use specific settings and props; vary wide/medium/close/over-shoulder shots. Metaphors may clarify but never replace "
-        "literal events. Use multiple actors for interactions. "
-        "Every named human must have a drawable actor manifest with name,species='human',visual_description,visual_design, "
-        "wardrobe,expression,scale,keyframes. Keep descriptions and manifests concise; repeat only the actors visible in that shot. "
-        "No generic protagonist, animals replacing humans, or unrelated stock scenes. "
-        "Every scene has continuous numeric start/end times; timeline begins at 0, no gaps or overlaps, duration is final end. "
-        "Add assets only for essential unsupported props/vehicles/backgrounds, with asset_id,name,kind,visual_description,visual_design. "
-        "For concept-led beats add at most one relevant visual_overlay per scene. Custom visual_design has name,description and "
-        "4-8 vector elements from circle,ellipse,rect,round_rect,line,polygon,polyline,text on a 0..128 canvas. "
-        "Do not output commentary, explanations, or truncated JSON. Keep the complete object compact enough to finish."
-    )
-    user = f"TITLE: {title}\nDURATION_POLICY: {duration_mode}\nSOFT_TARGET_SECONDS: {duration or 'none'}\nFPS: {fps}\nSCRIPT:\n{story}"
     try:
-        plan = llm.json_completion(system, user, 0.35, completion_tokens=3800)
+        # Chunking is deliberate: a single 500-word storyboard repeatedly hit Groq's
+        # completion ceiling. Each response now covers one ordered script section.
+        plan = _plan_story_in_chunks(llm, story, title, fps)
         _validate_plan(plan, duration, fps, duration_mode, story)
         custom_concepts = _run_visual_concept_director(plan, story, llm)
         plan["design_metadata"].update({"designer": "groq-script-planner+visual-concept-director-v1",
