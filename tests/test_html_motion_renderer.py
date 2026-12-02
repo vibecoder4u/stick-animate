@@ -19,7 +19,7 @@ class HtmlMotionTests(unittest.TestCase):
    self.assertIn(expression+":[",runtime)
   self.assertEqual(len(fixture["scenes"][0]["actors"]),3)
   self.assertEqual(fixture["fps"],24)
- def test_both_runtimes_are_available_and_default_is_explicit(self):
+ def test_illustrated_runtime_is_default_and_legacy_remains_available(self):
   root=Path(__file__).resolve().parents[1]
   illustrated=(root/"illustrated_scene_runtime.js").read_text(encoding="utf-8")
   legacy=(root/"html_motion_runtime.js").read_text(encoding="utf-8")
@@ -30,7 +30,8 @@ class HtmlMotionTests(unittest.TestCase):
   self.assertIn("hair_color",illustrated)
   self.assertIn("shirt_color",illustrated)
   self.assertIn("function actorRig",legacy)
-  self.assertIn('renderer="legacy"',renderer)
+  self.assertIn('renderer="illustrated"',renderer)
+  self.assertIn('default="illustrated"',renderer)
   self.assertIn('choices=("illustrated","legacy")',renderer)
   self.assertIn('ILLUSTRATED_RUNTIME if renderer=="illustrated" else RUNTIME',renderer)
  def test_rejects_timeline_gap(self):
