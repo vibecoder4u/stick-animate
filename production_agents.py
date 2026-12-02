@@ -166,8 +166,8 @@ def _plan_story_in_chunks(llm: FreeLLM, story: str, title: str, fps: int) -> dic
     """Ask Groq for compact consecutive storyboard sections, then join them locally."""
     chunks = _split_story_chunks(story)
     named_people = sorted(set(
-        re.findall(r"\\b([A-Z][a-z]+)\\s+is\\s+\\d{1,2}\\b", story)
-        + re.findall(r"\\b(?:Twelve|Thirteen|Fourteen|Ten|Eleven|Nine|Eight|Seven|Six|Five|Four|Three|Two|One)-year-old\\s+([A-Z][a-z]+)\\b", story)
+        re.findall(r"\b([A-Z][a-z]+)\s+is\s+\d{1,2}\b", story)
+        + re.findall(r"\b(?:Twelve|Thirteen|Fourteen|Ten|Eleven|Nine|Eight|Seven|Six|Five|Four|Three|Two|One)-year-old\s+([A-Z][a-z]+)\b", story)
     ))
     system = (
         "You are a professional storyboard director. Return compact valid JSON only: "
@@ -195,16 +195,24 @@ def _plan_story_in_chunks(llm: FreeLLM, story: str, title: str, fps: int) -> dic
         scenes = part.get("scenes")
         if not isinstance(scenes, list) or not scenes:
             raise ValueError(f"Storyboard section {index + 1}/{len(chunks)} returned no scenes")
-        scenes.sort(key=lambda item: float(item["start"]))
-        local_start = float(scenes[0]["start"])
+        if any(not isinstance(scene, dict) for scene in scenes):
+            raise ValueError(f"Storyboard section {index + 1} contains a non-object scene")
+        scenes.sort(key=lambda item: float(item.get("start", 0)))
         local_cursor = 0.0
         for scene in scenes:
-            start, end = float(scene["start"]) - local_start, float(scene["end"]) - local_start
-            if end <= start or start > local_cursor + 0.25 or start < local_cursor - 0.02:
-                raise ValueError(f"Storyboard section {index + 1} returned invalid local timing")
+            try:
+                original_start = float(scene["start"])
+                original_end = float(scene["end"])
+            except (KeyError, TypeError, ValueError) as exc:
+                raise ValueError(f"Storyboard section {index + 1} has a scene without numeric timing") from exc
+            shot_duration = original_end - original_start
+            if shot_duration <= 0:
+                raise ValueError(f"Storyboard section {index + 1} has a non-positive shot duration")
+            # Treat model timestamps as duration hints, not a strict timeline contract.
+            # Rebuild a gap-free, overlap-free timeline locally while preserving shot lengths.
             scene["start"] = round(cursor + local_cursor, 3)
-            scene["end"] = round(cursor + end, 3)
-            local_cursor = end
+            local_cursor += shot_duration
+            scene["end"] = round(cursor + local_cursor, 3)
             all_scenes.append(scene)
         cursor += local_cursor
         if isinstance(part.get("assets"), list):
