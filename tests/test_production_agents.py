@@ -133,5 +133,49 @@ class ProductionAgentTests(unittest.TestCase):
         with patch.dict("os.environ", {"GROQ_API_KEY": ""}):
             self.assertFalse(FreeLLM().available)
 
+
+    def test_visual_concept_director_runs_as_separate_second_ai_stage(self):
+        class TwoStageLLM:
+            available = True
+            model = "test-model"
+            def __init__(self):
+                self.calls = 0
+            def json_completion(self, system, user, temperature):
+                self.calls += 1
+                if self.calls == 1:
+                    return {"title": "The Attention Trap", "size": [1280, 720], "fps": 24,
+                            "scenes": [
+                                {"start": 0, "end": 3, "description": "A student tries to focus"},
+                                {"start": 3, "end": 6, "description": "Distractions pull the student away"},
+                                {"start": 6, "end": 9, "description": "The student regains focus"},
+                            ]}
+                return {"scene_overlays": [{
+                    "scene_index": 1,
+                    "visual_overlays": [{
+                        "asset": "custom_concept",
+                        "visual_type": "sticker",
+                        "visual_design": {
+                            "name": "attention web",
+                            "description": "A web of glowing distractions pulling a small central focus point",
+                            "elements": [
+                                {"type": "circle", "x": 64, "y": 64, "r": 12, "fill": "#F5D76E"},
+                                {"type": "line", "x1": 64, "y1": 64, "x2": 18, "y2": 18, "stroke": "#7DB7D8"},
+                                {"type": "line", "x1": 64, "y1": 64, "x2": 110, "y2": 18, "stroke": "#7DB7D8"},
+                                {"type": "line", "x1": 64, "y1": 64, "x2": 18, "y2": 110, "stroke": "#7DB7D8"},
+                                {"type": "line", "x1": 64, "y1": 64, "x2": 110, "y2": 110, "stroke": "#7DB7D8"},
+                            ],
+                        },
+                    }],
+                }]}
+        llm = TwoStageLLM()
+        plan = design_production(
+            "Attention is pulled in many directions. A student struggles to focus. The student regains control.",
+            title="The Attention Trap", llm=llm,
+        )
+        self.assertEqual(llm.calls, 2)
+        self.assertEqual(plan["design_metadata"]["api_requests"], 2)
+        self.assertEqual(plan["design_metadata"]["custom_visual_concepts"], 1)
+        self.assertEqual(len(plan["scenes"][1]["visual_overlays"]), 1)
+
 if __name__ == "__main__":
     unittest.main()
