@@ -16,7 +16,7 @@ class HtmlMotionTests(unittest.TestCase):
   self.assertIn("function actorRig",runtime)
   self.assertIn("function pose",runtime)
   for expression in ("happy","sad","angry","surprised","scared","confused","neutral","laughing"):
-   self.assertIn(chr(34)+expression+chr(34)+":[",runtime)
+   self.assertIn(expression+":[",runtime)
   self.assertEqual(len(fixture["scenes"][0]["actors"]),3)
   self.assertEqual(fixture["fps"],24)
  def test_rejects_timeline_gap(self):
