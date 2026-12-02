@@ -9,7 +9,7 @@ from scene_designer import design_story
 from capability_registry import capability_profile
 
 
-def _story_chunks(story: str, max_words: int = 35) -> list[str]:
+def _story_chunks(story: str, max_words: int = 60) -> list[str]:
     """Split a script into compact, ordered narrative units for bounded AI calls."""
     paragraphs = [p.strip() for p in story.splitlines() if p.strip()]
     if not paragraphs:
@@ -151,7 +151,9 @@ def _chunked_story_plan(llm: FreeLLM, story: str, title: str, fps: int,
             f"CONTINUITY FROM PREVIOUS SECTION: {continuity}\n"
             f"SCRIPT SECTION (preserve every event and named character):\n{chunk}"
         )
+        print(f"[Groq storyboard] Requesting scene {index + 1}/{len(chunks)} ({len(chunk.split())} words)", flush=True)
         part = llm.json_completion(system, user, 0.3)
+        print(f"[Groq storyboard] Received scene {index + 1}/{len(chunks)}", flush=True)
         # Accept the compact single-scene contract; retain compatibility with
         # older model responses that already return a scenes array.
         if isinstance(part, dict) and "scenes" not in part:
