@@ -9,6 +9,16 @@ class HtmlMotionTests(unittest.TestCase):
   self.assertEqual(p["fps"],30)
   self.assertIn("window.renderAt",TEMPLATE)
   self.assertEqual(len(p["scenes"]),4)
+ def test_three_character_rig_fixture_and_expression_library(self):
+  root=Path(__file__).resolve().parents[1]
+  runtime=(root/"html_motion_runtime.js").read_text(encoding="utf-8")
+  fixture=json.loads((ROOT/"fixtures"/"html_cartoon_rig_demo.json").read_text(encoding="utf-8"))
+  self.assertIn("function actorRig",runtime)
+  self.assertIn("function pose",runtime)
+  for expression in ("happy","sad","angry","surprised","scared","confused","neutral","laughing"):
+   self.assertIn(expression+":",runtime)
+  self.assertEqual(len(fixture["scenes"][0]["actors"]),3)
+  self.assertEqual(fixture["fps"],24)
  def test_rejects_timeline_gap(self):
   f=ROOT/"fixtures"/"_invalid_temp.json"
   f.write_text(json.dumps({"duration":4,"fps":30,"scenes":[{"start":0,"end":1},{"start":2,"end":4}]}))
