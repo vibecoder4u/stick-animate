@@ -28,12 +28,15 @@ jobs:
         run: |
           python -m unittest discover -s tests -v
           python -m unittest discover -s tests -p test_html_motion_renderer.py -v
-      - name: Render HTML psychology animation
+      - name: Plan and render a new plain-text script
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
         run: |
-          python html_motion_renderer.py --script tests/fixtures/html_motion_attention_trap.json --output output/html-motion-attention-trap.mp4 --renderer illustrated
-          test -s output/html-motion-attention-trap.mp4
-          ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,r_frame_rate -of json output/html-motion-attention-trap.mp4
-      - name: Render three-character articulated cartoon proof
+          python script_to_plan.py --script tests/scripts/city-water-treatment.txt --output output/city-water-treatment-plan.json --allow-local-fallback
+          python html_motion_renderer.py --script output/city-water-treatment-plan.json --output output/city-water-treatment.mp4 --renderer illustrated
+          test -s output/city-water-treatment.mp4
+          ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,r_frame_rate -of json output/city-water-treatment.mp4
+      - name: Render articulated rig regression
         run: |
           python html_motion_renderer.py --script tests/fixtures/html_cartoon_rig_demo.json --output output/html-cartoon-rig-demo.mp4 --renderer illustrated
           test -s output/html-cartoon-rig-demo.mp4
@@ -42,8 +45,9 @@ jobs:
         with:
           name: html-motion-studio-proof
           path: |
-            output/html-motion-attention-trap.mp4
-            output/html-motion-attention-trap.html
+            output/city-water-treatment.mp4
+            output/city-water-treatment.html
+            output/city-water-treatment-plan.json
             output/html-cartoon-rig-demo.mp4
             output/html-cartoon-rig-demo.html
           if-no-files-found: error
