@@ -72,6 +72,19 @@ def _validate_plan(plan: dict[str, Any], duration: float | None = None, fps: int
             name, species = match.group(1).lower(), match.group(2).lower()
             if name not in lowered and species not in lowered:
                 raise ValueError(f"Story coverage incomplete: missing character {match.group(1)} the {match.group(2)}")
+        # Named human cast members must exist in actor manifests, not just narration.
+        named_humans = set(re.findall(r"\b([A-Z][a-z]+)\s+is\s+\d{1,2}\b", story))
+        named_humans.update(re.findall(r"\b(?:Twelve|Thirteen|Fourteen|Ten|Eleven|Nine|Eight|Seven|Six|Five|Four|Three|Two|One)-year-old\s+([A-Z][a-z]+)\b", story))
+        rendered_names = set()
+        for scene in plan["scenes"]:
+            manifests = list(scene.get("actors") or [])
+            if scene.get("actor"): manifests.append(scene["actor"])
+            for manifest in manifests:
+                if isinstance(manifest, dict) and manifest.get("name"):
+                    rendered_names.add(str(manifest["name"]).strip().lower())
+        missing_names = sorted(name for name in named_humans if name.lower() not in rendered_names)
+        if missing_names:
+            raise ValueError("Story coverage incomplete: missing drawable named human characters: " + ", ".join(missing_names))
     if fps <= 0 or duration_mode not in ("auto", "strict"):
         raise ValueError("Invalid fps or duration mode")
     plan.setdefault("title", "Untitled Story")
@@ -234,13 +247,20 @@ def design_production(story: str, duration: float | None = None, title: str = "U
         "You are the master preproduction brain of a professional 2D animation studio. "
         "In ONE response produce a complete renderer-ready JSON scene plan for this exact story. "
         "Think like script analyst, scene designer, character director and motion director, but make no extra API calls. "
-        "Preserve every named character and correct species. Give each scene concrete visible actions and all present actors "
+        "The final video must visually narrate the supplied script, not merely decorate narration with generic characters. "
+        "For EVERY scene, show the exact event being spoken about: who is present, what they physically do, where they are, "
+        "which story-specific object or interaction is visible, and what emotion is readable. Each scene description must be "
+        "storyboardable without hearing narration. Include a faithful source excerpt in a scene field named narration; never "
+        "attach unrelated narration to a visual. Split sentences containing multiple visual actions. For a multi-person story, "
+        "create a persistent actor manifest for every named person and show that person in the scene where their action is narrated. "
+        "Do not collapse a seven-person story into one generic protagonist, silhouettes, or a recurring bear/animal. Use human actors "
+        "for human stories. Preserve every named character and correct species. Give each scene concrete visible actions and all present actors "
         "with species, distinct appearance, visual_description, visual_design, scale, accent_rgb, wardrobe, expression and normalized keyframes "
         "(t 0..1, x,y,pose,facing). Use multiple actors when interacting. Include story-specific props, environment, "
         "camera, lighting, weather and continuity. No generic repeated scenes; do not invent plot events. Treat every non-empty script paragraph as a distinct narrative unit: give each paragraph at least one dedicated scene, and split paragraphs containing multiple consequential actions into multiple shots. Never summarize several paragraphs into one montage or skip dialogue-driven interactions. Preserve event order and show the actual action, not merely a caption. "
         "Canvas 1280x720, 24fps. For scripts over 60 words create at least 8 distinct shots, and generally "
         "at least one shot for every two sentence beats. Give each shot a specific visible action, not just an "
-        "establishing description. Preserve named characters, species, props and major events (apples, falls, rescues, "
+        "establishing description. Avoid repeating the same environment for consecutive scenes unless the story remains in that exact place; vary shot scale and composition while preserving spatial continuity. A social-media comparison scene must show a phone/feed; school marks must show a child and report cards; promotion must show the workplace interaction; family pressure must show the family conversation; the train metaphor must show two separate trains/tracks. These are fidelity examples, not fixed scenes. Preserve named characters, species, props and major events (apples, falls, rescues, "
         "storms, obstacles and group actions). Do not omit the ending or moral. Return JSON only with title,size,fps,duration,scenes. Each scene requires start,end,"
         "environment,description,caption,camera,shot_design; actors is an array of actor manifests. "
         "CRITICAL TIMING: decide natural duration independently for every beat from action complexity, dialogue length, "
