@@ -27,7 +27,7 @@ def load_plan(path):
   end=stop
  if abs(end-data["duration"])>.02: raise ValueError("Scenes must cover full duration")
  return data
-def render(script,output,fps=None,renderer="legacy"):
+def render(script,output,fps=None,renderer="illustrated"):
  plan=load_plan(script)
  if fps: plan["fps"]=fps
  runtime_path=ILLUSTRATED_RUNTIME if renderer=="illustrated" else RUNTIME
@@ -47,6 +47,6 @@ def render(script,output,fps=None,renderer="legacy"):
  finally: shutil.rmtree(frames,ignore_errors=True)
  return output
 def main():
- ap=argparse.ArgumentParser(description="HTML/SVG articulated cartoon animation renderer");ap.add_argument("--script",required=True);ap.add_argument("--output",required=True);ap.add_argument("--fps",type=int);ap.add_argument("--renderer",choices=("illustrated","legacy"),default="legacy")
+ ap=argparse.ArgumentParser(description="HTML/SVG articulated cartoon animation renderer");ap.add_argument("--script",required=True);ap.add_argument("--output",required=True);ap.add_argument("--fps",type=int);ap.add_argument("--renderer",choices=("illustrated","legacy"),default="illustrated")
  a=ap.parse_args();out=render(a.script,a.output,a.fps,a.renderer);print("Rendered",out,out.stat().st_size,"bytes")
 if __name__=="__main__": main()
