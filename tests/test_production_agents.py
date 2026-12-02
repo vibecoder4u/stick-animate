@@ -178,6 +178,18 @@ class ProductionAgentTests(unittest.TestCase):
         self.assertEqual(len(plan["scenes"][1]["visual_overlays"]), 1)
 
 
+
+    def test_story_chunker_splits_long_script_on_sentence_boundaries(self):
+        from production_agents import _split_story_chunks
+        story = " ".join(
+            f"Person {i} takes a distinct action and learns an important lesson."
+            for i in range(30)
+        )
+        chunks = _split_story_chunks(story, max_words=35)
+        self.assertGreater(len(chunks), 3)
+        self.assertEqual(" ".join(chunks), story)
+        self.assertTrue(all(len(chunk.split()) <= 42 for chunk in chunks))
+
     def test_chunked_storyboard_repairs_model_timing_and_extracts_cast(self):
         import json
 
