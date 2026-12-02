@@ -244,38 +244,33 @@ def design_production(story: str, duration: float | None = None, title: str = "U
     capabilities = capability_profile()
     capability_context = json.dumps(capabilities, sort_keys=True)
     system = (
-        "You are the master preproduction brain of a professional 2D animation studio. "
-        "In ONE response produce a complete renderer-ready JSON scene plan for this exact story. "
-        "Think like script analyst, scene designer, character director and motion director, but make no extra API calls. "
-        "The final video must visually narrate the supplied script, not merely decorate narration with generic characters. "
-        "For EVERY scene, show the exact event being spoken about: who is present, what they physically do, where they are, "
-        "which story-specific object or interaction is visible, and what emotion is readable. Each scene description must be "
-        "storyboardable without hearing narration. Include a faithful source excerpt in a scene field named narration; never "
-        "attach unrelated narration to a visual. Split sentences containing multiple visual actions. For a multi-person story, "
-        "create a persistent actor manifest for every named person and show that person in the scene where their action is narrated. "
-        "Do not collapse a seven-person story into one generic protagonist, silhouettes, or a recurring bear/animal. Use human actors "
-        "for human stories. Preserve every named character and correct species. Give each scene concrete visible actions and all present actors "
-        "with species, distinct appearance, visual_description, visual_design, scale, accent_rgb, wardrobe, expression and normalized keyframes "
-        "(t 0..1, x,y,pose,facing). Use multiple actors when interacting. Include story-specific props, environment, "
-        "camera, lighting, weather and continuity. No generic repeated scenes; do not invent plot events. Treat every non-empty script paragraph as a distinct narrative unit: give each paragraph at least one dedicated scene, and split paragraphs containing multiple consequential actions into multiple shots. Never summarize several paragraphs into one montage or skip dialogue-driven interactions. Preserve event order and show the actual action, not merely a caption. "
-        "Canvas 1280x720, 24fps. For scripts over 60 words create at least 8 distinct shots, and generally "
-        "at least one shot for every two sentence beats. Give each shot a specific visible action, not just an "
-        "establishing description. Avoid repeating the same environment for consecutive scenes unless the story remains in that exact place; vary shot scale and composition while preserving spatial continuity. A social-media comparison scene must show a phone/feed; school marks must show a child and report cards; promotion must show the workplace interaction; family pressure must show the family conversation; the train metaphor must show two separate trains/tracks. These are fidelity examples, not fixed scenes. Preserve named characters, species, props and major events (apples, falls, rescues, "
-        "storms, obstacles and group actions). Do not omit the ending or moral. Return JSON only with title,size,fps,duration,scenes. Each scene requires start,end,"
-        "environment,description,caption,camera,shot_design; actors is an array of actor manifests. "
-        "CRITICAL TIMING: decide natural duration independently for every beat from action complexity, dialogue length, "
-        "reaction time, emotional pauses and choreography. Do NOT divide the story evenly. Do NOT compress to an arbitrary "
-        "runtime. Include real pauses where drama needs them. Scenes must form one continuous timeline from 0 with no "
-        "gaps or overlaps. Set duration to the final scene end. "
-        + (f"The requested {duration}s is only a soft reference; ignore it if natural pacing needs more or less time. " if duration else "")
-        + "Use story-appropriate locations such as forest, house, road and storm. " +
-        "Also return an assets array for every story-specific visual asset the current library cannot provide: unknown species/creatures, distinctive props, vehicles and original locations. Each asset object must include asset_id, name, kind (character, prop, or background), a detailed visual_description, and a structured visual_design object. For characters, visual_design should include anatomy (bird, fish, serpentine, quadruped, biped or multi_limb), palette, body_color, accent_color, outline_color, belly_color, silhouette and distinctive_features. For props and backgrounds, specify shape, materials, palette, focal details and layer order. Reuse that exact asset_id on its actor or prop manifest so the native drawing engine can compile layered artwork. For a scene-specific original background, include background_prompt, background_design and background_asset on that scene. For concept-led or explanatory narration, add a scene-level visual_overlays array with 0-2 concise symbolic visuals when they clarify the sentence. Each item uses {asset,visual_type,text,start,end,position,enter,exit,transition_in,transition_out}; start/end are normalized scene progress 0..1, position is normalized x/y 0..1, and visual_type is thought_bubble, sticker, or banner. Use catalog ids brain, heart, bird, bird_cross, wings, wings_cross, airplane, eye, ear, lightbulb, clock, magnifier, maze, puzzle, shield, target, question, check, cross, memory, anxiety, person, speech, book, scale, lightning, footprints. Example: a claim about intelligence may show a brain in a thought_bubble; a limitation about human flight may show bird_cross in a banner; an invention may show an airplane sticker. Choose entrance and exit transitions such as slide_up, slide_left, slide_right, slide_down, or reveal; don't make overlays simply appear with no transition. Let adjacent overlays overlap briefly when one concept leads to another. If the concept is not in the catalog, do NOT omit it and do NOT substitute an unrelated icon. Create a new original vector drawing blueprint directly in that overlay as visual_design: {name,description,elements:[...]}. Use 4-20 elements from circle, ellipse, rect, round_rect, line, polygon, polyline, text. Coordinates use a 0..128 canvas. Each element may include fill and stroke as #RRGGBB (or none), stroke_width, and its geometry: circle x/y/r; ellipse x/y/width/height; rect/round_rect x/y/width/height/rx; line x1/y1/x2/y2; polygon/polyline points:[[x,y],...]; text x/y/text/font_size. Build a recognizable visual metaphor from multiple shapes, not a lone generic symbol. Keep text short and let the illustration carry the meaning. These blueprints are compiled locally into editable, hash-addressed SVGs; never include SVG markup, scripts, URLs, external image references or executable code. Avoid overlays on every sentence when the character action already communicates the idea. Do not request assets for ordinary supported characters or props. The drawing engine is local: do not request a hosted image-generation provider or stock image. " +
-        "CAPABILITY REGISTRY (authoritative; never claim unsupported features): " + capability_context + " " +
-        "For each scene preserve the actual species. If the species is not in native_species, include its full visual_design " +
-        "blueprint and let the native anatomy-aware drawing and rig compiler create it; never replace it with a human. " +
-        "Prefer supported animated environments only when they fit the story; " +
-        "for other settings, provide a precise environment description and acknowledge base-plate-only rendering. " +
-        "Do not label an environment as animated unless the registry lists it under animated_backgrounds."
+        "You are a professional animation storyboard director. Convert this exact script into a renderer-ready visual story. "
+        "The video must SHOW what the narration says, not use generic character shots or unrelated decoration. "
+        "Return JSON only: title,size,fps,duration,scenes,assets. Canvas 1280x720, 24fps. "
+        "For scripts over 60 words create at least 8 shots and normally one shot per 1-2 sentence beats. "
+        "Every non-empty paragraph is a narrative unit; cover each paragraph, preserve event order, dialogue, ending and moral. "
+        "Split sentences when they contain multiple visible actions. Never summarize a long story into a few generic shots. "
+        "Each scene needs start,end,environment,description,caption,narration,camera,shot_design,actors. "
+        "Narration must be the exact corresponding script excerpt or a faithful short excerpt. Description must tell an artist "
+        "what to draw: named people present, their physical action, location, props, interaction and readable emotion. "
+        "A viewer should understand the scene even with sound muted. Use scene-specific settings and props; avoid repeating "
+        "the same background unless the story stays in that location. Vary wide, medium, close-up and over-shoulder shots. "
+        "For every named human in the script, create a persistent actor manifest with name, species='human', distinct visual_description, "
+        "visual_design, wardrobe, expression, scale and normalized keyframes (t 0..1, x,y,pose,facing). Put each person in the "
+        "scenes where their actions are narrated. Use multiple actors for interactions. Never replace human characters with animals, "
+        "a single generic protagonist, or silhouettes. For the seven-person test story, all seven named people must be drawable "
+        "and visible in relevant scenes. Use age-appropriate scale for children. "
+        "Show literal actions first: phone and social feed for online comparison; report cards for school marks; workplace for promotion; "
+        "family conversation for family pressure; two trains on separate tracks for the train metaphor. These examples are fidelity "
+        "guidance, not reusable fixed scenes. Metaphors should clarify the narration and must not replace literal story events. "
+        "Add story-specific props, environments, camera, lighting, weather and continuity. Each shot has a distinct visible action. "
+        "Timing is natural per beat; do not divide duration evenly or compress arbitrarily. Timeline starts at zero, continuous, no gaps "
+        "or overlaps; duration equals final scene end. For each actor include species and a visual design suitable for native rig rendering. "
+        "For unsupported creatures/props/vehicles/original backgrounds, include assets with asset_id,name,kind,visual_description,visual_design; "
+        "reference the asset_id from the scene/actor. For concept-led explanatory lines, use 0-2 relevant visual_overlays per scene. "
+        "If no catalog symbol fits, author visual_design with name,description and 4-20 vector elements (circle,ellipse,rect,round_rect,line,"
+        "polygon,polyline,text) on a 0..128 coordinate canvas; no SVG, code, URL or external images. Keep overlays away from faces and captions. "
+        "Only use capabilities listed here; never claim unsupported animation. " + capability_context
     )
     user = f"TITLE: {title}\nDURATION_POLICY: {duration_mode}\nSOFT_TARGET_SECONDS: {duration or 'none'}\nFPS: {fps}\nSCRIPT:\n{story}"
     try:
