@@ -38,6 +38,6 @@ jobs:
           name: html-motion-studio-proof
           path: |
             output/html-motion-attention-trap.mp4
-            output/html-motion-attention-trap.html
+            output/html-motion-attention-trap.html\n            output/html-cartoon-rig-demo.mp4\n            output/html-cartoon-rig-demo.html
           if-no-files-found: error
           retention-days: 30
