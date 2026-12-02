@@ -13,6 +13,42 @@ from groq_governor import before_request, record_response, record_rate_limit, wr
 class AgentUnavailable(RuntimeError):
     pass
 
+
+def _parse_json_object(content: str) -> dict[str, Any]:
+    """Parse one JSON object from model text; keep strict local validation."""
+    text = str(content or "").strip()
+    if text.startswith("```"):
+        text = text.split("\n", 1)[-1]
+        if text.rstrip().endswith("```"):
+            text = text.rstrip()[:-3].strip()
+    try:
+        value = json.loads(text)
+    except json.JSONDecodeError:
+        start = text.find("{")
+        if start < 0:
+            raise ValueError("Model response did not contain a JSON object")
+        depth, in_string, escaped, end = 0, False, False, -1
+        for index in range(start, len(text)):
+            char = text[index]
+            if in_string:
+                if escaped: escaped = False
+                elif char == "\\\\": escaped = True
+                elif char == '"': in_string = False
+                continue
+            if char == '"': in_string = True
+            elif char == "{": depth += 1
+            elif char == "}":
+                depth -= 1
+                if depth == 0:
+                    end = index + 1
+                    break
+        if end < 0:
+            raise ValueError("Model response contained an incomplete JSON object")
+        value = json.loads(text[start:end])
+    if not isinstance(value, dict):
+        raise ValueError("Model response must be a JSON object")
+    return value
+
 class FreeLLM:
     def __init__(self) -> None:
         self.api_key = os.getenv("GROQ_API_KEY", "").strip()
@@ -31,9 +67,11 @@ class FreeLLM:
             "model": self.model,
             "temperature": temperature,
             "max_completion_tokens": self.max_completion_tokens,
-            "response_format": {"type": "json_object"},
+            # GPT-OSS supports include_reasoning; reasoning_format is not
+            # supported for this model family. Parse JSON locally rather than
+            # relying on Groq constrained JSON decoding, which returned HTTP 400.
             "reasoning_effort": "low",
-            "reasoning_format": "hidden",
+            "include_reasoning": False,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
         }
         body = json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
@@ -54,10 +92,7 @@ class FreeLLM:
                         record_response(result.get("usage"), response.headers, response.status)
                     write_metrics()
                     content = result["choices"][0]["message"]["content"]
-                    parsed = json.loads(content)
-                    if not isinstance(parsed, dict):
-                        raise ValueError("Model response must be a JSON object")
-                    return parsed
+                    return _parse_json_object(content)
                 except urllib.error.HTTPError as exc:
                     detail = exc.read(2000).decode("utf-8", errors="replace").strip()
                     if exc.code == 429:
