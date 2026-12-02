@@ -1,10 +1,175 @@
 {
-  "title":"Why Your Brain Thinks Everyone Is Watching You",
-  "duration":16,"fps":30,
-  "scenes":[
-    {"start":0,"end":4,"section":"THE SPOTLIGHT EFFECT","headline":"It feels like every eye is on you.","caption":"You walk into a room… and suddenly become hyper-aware of yourself.","description":"A person stands under a spotlight while an audience watches.","visual":{"type":"spotlight"}},
-    {"start":4,"end":8,"section":"YOUR BRAIN'S GUESS","headline":"Your mind turns attention into a spotlight.","caption":"A tiny mistake can feel enormous when you imagine everyone noticed it.","description":"Eyes float around a person on stage.","visual":{"type":"stage"}},
-    {"start":8,"end":12,"section":"THE REALITY CHECK","headline":"Most people are busy thinking about themselves.","caption":"They are replaying their own conversations, worries and awkward moments.","description":"Compare imagined attention with what is really happening.","visual":{"type":"split"}},
-    {"start":12,"end":16,"section":"THE TAKEAWAY","headline":"You are not the centre of everyone else's world.","caption":"The spotlight feels real. But it is usually much smaller than you think.","description":"An animated rising graph explains perceived attention.","visual":{"type":"graph"}}
+  "title": "Why Your Brain Thinks Everyone Is Watching You",
+  "duration": 16,
+  "fps": 30,
+  "scenes": [
+    {
+      "start": 0,
+      "end": 4,
+      "section": "THE SPOTLIGHT EFFECT",
+      "headline": "It feels like every eye is on you.",
+      "caption": "You walk into a room… and suddenly become hyper-aware of yourself.",
+      "description": "A person stands under a spotlight while an audience watches.",
+      "visual": {
+        "type": "spotlight"
+      },
+      "actors": [
+        {
+          "id": "protagonist",
+          "name": "Protagonist",
+          "species": "human",
+          "scale": 1.2,
+          "shirt_color": "#3d7991",
+          "pants_color": "#39485e",
+          "hair_color": "#29252b",
+          "skin_color": "#d9a27e",
+          "expression": "thoughtful",
+          "keyframes": [
+            {
+              "t": 0,
+              "x": 640,
+              "y": 600,
+              "pose": "idle",
+              "facing": "right",
+              "expression": "thoughtful"
+            },
+            {
+              "t": 1,
+              "x": 640,
+              "y": 600,
+              "pose": "idle",
+              "facing": "right",
+              "expression": "surprised"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "start": 4,
+      "end": 8,
+      "section": "YOUR BRAIN'S GUESS",
+      "headline": "Your mind turns attention into a spotlight.",
+      "caption": "A tiny mistake can feel enormous when you imagine everyone noticed it.",
+      "description": "Eyes float around a person on stage.",
+      "visual": {
+        "type": "stage"
+      },
+      "actors": [
+        {
+          "id": "protagonist",
+          "name": "Protagonist",
+          "species": "human",
+          "scale": 1.2,
+          "shirt_color": "#3d7991",
+          "pants_color": "#39485e",
+          "hair_color": "#29252b",
+          "skin_color": "#d9a27e",
+          "expression": "thoughtful",
+          "keyframes": [
+            {
+              "t": 0,
+              "x": 520,
+              "y": 600,
+              "pose": "look_back",
+              "facing": "right",
+              "expression": "thoughtful"
+            },
+            {
+              "t": 1,
+              "x": 545,
+              "y": 600,
+              "pose": "wave",
+              "facing": "right",
+              "expression": "thoughtful"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "start": 8,
+      "end": 12,
+      "section": "THE REALITY CHECK",
+      "headline": "Most people are busy thinking about themselves.",
+      "caption": "They are replaying their own conversations, worries and awkward moments.",
+      "description": "Compare imagined attention with what is really happening.",
+      "visual": {
+        "type": "split"
+      },
+      "actors": [
+        {
+          "id": "protagonist",
+          "name": "Protagonist",
+          "species": "human",
+          "scale": 1.2,
+          "shirt_color": "#3d7991",
+          "pants_color": "#39485e",
+          "hair_color": "#29252b",
+          "skin_color": "#d9a27e",
+          "expression": "confused",
+          "keyframes": [
+            {
+              "t": 0,
+              "x": 760,
+              "y": 600,
+              "pose": "idle",
+              "facing": "right",
+              "expression": "confused"
+            },
+            {
+              "t": 1,
+              "x": 740,
+              "y": 600,
+              "pose": "idle",
+              "facing": "right",
+              "expression": "neutral"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "start": 12,
+      "end": 16,
+      "section": "THE TAKEAWAY",
+      "headline": "You are not the centre of everyone else's world.",
+      "caption": "The spotlight feels real. But it is usually much smaller than you think.",
+      "description": "An animated rising graph explains perceived attention.",
+      "visual": {
+        "type": "graph"
+      },
+      "actors": [
+        {
+          "id": "protagonist",
+          "name": "Protagonist",
+          "species": "human",
+          "scale": 1.2,
+          "shirt_color": "#3d7991",
+          "pants_color": "#39485e",
+          "hair_color": "#29252b",
+          "skin_color": "#d9a27e",
+          "expression": "thoughtful",
+          "keyframes": [
+            {
+              "t": 0,
+              "x": 640,
+              "y": 600,
+              "pose": "point",
+              "facing": "right",
+              "expression": "thoughtful"
+            },
+            {
+              "t": 1,
+              "x": 640,
+              "y": 600,
+              "pose": "point",
+              "facing": "right",
+              "expression": "happy"
+            }
+          ]
+        }
+      ]
+    }
   ]
 }
