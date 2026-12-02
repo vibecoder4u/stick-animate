@@ -140,7 +140,7 @@ class ProductionAgentTests(unittest.TestCase):
             model = "test-model"
             def __init__(self):
                 self.calls = 0
-            def json_completion(self, system, user, temperature):
+            def json_completion(self, system, user, temperature, completion_tokens=None):
                 self.calls += 1
                 if self.calls == 1:
                     return {"title": "The Attention Trap", "size": [1280, 720], "fps": 24,
