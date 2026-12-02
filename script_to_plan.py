@@ -47,20 +47,24 @@ def groq_plan(text: str, model: str) -> dict:
     with urllib.request.urlopen(req,timeout=90) as r: result=json.loads(r.read())
     plan=json.loads(result["choices"][0]["message"]["content"]);plan["planning_mode"]="groq"
     return plan
-def validate(plan: dict) -> dict:
+def validate(plan: dict, require_visuals: bool = False) -> dict:
     scenes=plan.get("scenes")
     if not isinstance(scenes,list) or not scenes: raise ValueError("Planner returned no scenes")
     end=float(plan.get("duration") or scenes[-1]["end"]); cursor=0.0
     for i,s in enumerate(scenes):
         a,b=float(s["start"]),float(s["end"])
         if abs(a-cursor)>.03 or b<=a: raise ValueError(f"Invalid scene timeline at {i}")
-        s.setdefault("actors",[]);s.setdefault("props",[]);s.setdefault("environment","abstract environment")
+        s.setdefault("actors",[]);s.setdefault("props",[]);s.setdefault("environment","AI-authored composition")
+        if require_visuals:
+            elements=(s.get("visual") or {}).get("elements")
+            if plan.get("planning_mode") != "groq": raise ValueError("Acceptance requires a real Groq-generated plan")
+            if not isinstance(elements,list) or len(elements)<8: raise ValueError(f"Scene {i} lacks an AI-authored SVG composition (need at least 8 primitives)")
         cursor=b
     if abs(cursor-end)>.03: raise ValueError("Scene timeline does not cover duration")
     plan["duration"]=end;plan["fps"]=int(plan.get("fps",24))
     return plan
 def main():
-    ap=argparse.ArgumentParser();ap.add_argument("--script",required=True);ap.add_argument("--output",required=True);ap.add_argument("--model",default="openai/gpt-oss-120b");ap.add_argument("--allow-local-fallback",action="store_true")
+    ap=argparse.ArgumentParser();ap.add_argument("--script",required=True);ap.add_argument("--output",required=True);ap.add_argument("--model",default="openai/gpt-oss-120b");ap.add_argument("--allow-local-fallback",action="store_true");ap.add_argument("--require-groq",action="store_true")
     a=ap.parse_args();text=Path(a.script).read_text(encoding="utf-8").strip()
     if not text: raise SystemExit("Script file is empty")
     try: plan=groq_plan(text,a.model)
@@ -68,6 +72,6 @@ def main():
         if not a.allow_local_fallback: raise
         print("Groq unavailable; using generic text-derived fallback:",str(exc))
         plan=local_plan(text)
-    plan=validate(plan);Path(a.output).parent.mkdir(parents=True,exist_ok=True);Path(a.output).write_text(json.dumps(plan,ensure_ascii=False,indent=2),encoding="utf-8")
+    plan=validate(plan,require_visuals=a.require_groq);Path(a.output).parent.mkdir(parents=True,exist_ok=True);Path(a.output).write_text(json.dumps(plan,ensure_ascii=False,indent=2),encoding="utf-8")
     print(f"Created {len(plan['scenes'])} scenes using {plan.get('planning_mode')} planner")
 if __name__=="__main__": main()
