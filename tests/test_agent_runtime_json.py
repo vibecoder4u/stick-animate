@@ -17,7 +17,7 @@ class GroqJsonParsingTests(unittest.TestCase):
                          {"title": "A story", "meta": {"ok": True}})
 
     def test_handles_braces_and_escaped_quotes_inside_strings(self):
-        value = _parse_json_object('prefix {"description": "A \"train\" {on tracks}"} suffix')
+        value = _parse_json_object(r'prefix {"description": "A \"train\" {on tracks}"} suffix')
         self.assertEqual(value["description"], 'A "train" {on tracks}')
 
     def test_rejects_non_object_json(self):
