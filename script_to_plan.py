@@ -43,7 +43,17 @@ def groq_plan(text: str, model: str) -> dict:
     if not key: raise RuntimeError("GROQ_API_KEY is not set")
     payload={"model":model,"temperature":0.65,"response_format":{"type":"json_object"},"messages":[{"role":"system","content":SYSTEM},{"role":"user","content":"Create a visual plan for this script. Script is plain text; do not assume scene data exists.\n\n"+text}]}
     req=urllib.request.Request("https://api.groq.com/openai/v1/chat/completions",data=json.dumps(payload).encode(),headers={"Authorization":"Bearer "+key,"Content-Type":"application/json"},method="POST")
-    with urllib.request.urlopen(req,timeout=90) as r: result=json.loads(r.read())
+    try:
+        with urllib.request.urlopen(req,timeout=90) as r: result=json.loads(r.read())
+    except urllib.error.HTTPError as exc:
+        detail=exc.read().decode("utf-8","replace")
+        if exc.code==403:
+            raise RuntimeError(f"Groq rejected model {model} with HTTP 403. This is commonly an organization/project model-permission restriction; check Groq Console > Settings > Limits and Project Limits. Provider response: {detail}") from exc
+        if exc.code==429:
+            raise RuntimeError(f"Groq rate limit reached (HTTP 429). Retry later; provider response: {detail}") from exc
+        raise RuntimeError(f"Groq API HTTP {exc.code}: {detail}") from exc
+    except urllib.error.URLError as exc:
+        raise RuntimeError(f"Groq network/timeout error: {exc.reason}") from exc
     plan=json.loads(result["choices"][0]["message"]["content"]);plan["planning_mode"]="groq"
     return plan
 def validate(plan: dict, require_visuals: bool = False) -> dict:
