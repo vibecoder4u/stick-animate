@@ -1,6 +1,6 @@
 import unittest
 from unittest.mock import patch
-from production_agents import _validate_plan, design_production, _story_chunks, _chunked_story_plan
+from production_agents import _validate_plan, design_production, _story_chunks, _chunked_story_plan, _expand_compact_scene
 from agent_runtime import FreeLLM
 
 class ProductionAgentTests(unittest.TestCase):
@@ -53,6 +53,39 @@ class ProductionAgentTests(unittest.TestCase):
         for previous, current in zip(plan["scenes"], plan["scenes"][1:]):
             self.assertEqual(previous["end"], current["start"])
         self.assertEqual(plan["duration"], 6 * len(llm.calls))
+
+    def test_compact_groq_scene_supports_seven_actors(self):
+        class SevenActorLLM:
+            available = True
+            model = "test-model"
+            def json_completion(self, system, user, temperature):
+                self.system = system
+                return {
+                    "environment": "school classroom",
+                    "description": "Seven classmates react as the teacher enters.",
+                    "camera": "wide",
+                    "actors": [
+                        {"name": f"Student {i}", "species": "human", "appearance": "distinct school uniform",
+                         "emotion": "surprised", "action": "turns toward the door",
+                         "poses": ["sitting", "looking toward the door"]}
+                        for i in range(1, 8)
+                    ],
+                    "props": [{"name": "desk", "action": "stays in the classroom"}],
+                }
+        llm = SevenActorLLM()
+        capabilities = {"schema_version": 1, "characters": {"native_species": ["human"]},
+                        "environments": {"animated_backgrounds": []}}
+        plan = _chunked_story_plan(
+            llm, "Seven classmates react as the teacher enters the classroom.",
+            "Classroom Group", 24, None, "auto", capabilities
+        )
+        scene = plan["scenes"][0]
+        self.assertEqual(len(scene["actors"]), 7)
+        self.assertTrue(all(len(actor["keyframes"]) == 2 for actor in scene["actors"]))
+        self.assertEqual(scene["environment"], "school classroom")
+        self.assertEqual(scene["camera"]["shot_type"], "wide")
+        self.assertEqual(len(scene["props"]), 1)
+        self.assertIn("UP TO SEVEN actors", llm.system)
 
     def test_chunked_ai_plan_repairs_missing_scene_timestamps(self):
         class MissingTimingLLM:
