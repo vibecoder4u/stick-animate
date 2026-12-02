@@ -52,6 +52,10 @@ jobs:
       - name: Run engine tests
         run: python -m unittest discover -s tests -v
 
+      - name: Syntax-check script fidelity gate
+        if: github.event_name == 'pull_request'
+        run: python -m py_compile production_agents.py verify_script_only_proof.py
+
       - name: Generate and render a script-only psychology proof (Groq must invent new visuals)
         if: github.event_name == 'pull_request'
         env:
