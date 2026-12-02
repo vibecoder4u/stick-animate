@@ -35,6 +35,10 @@ jobs:
           python script_to_plan.py --script tests/scripts/city-water-treatment.txt --output output/city-water-treatment-plan.json --require-groq
           python html_motion_renderer.py --script output/city-water-treatment-plan.json --output output/city-water-treatment.mp4 --renderer illustrated
           test -s output/city-water-treatment.mp4
+          python script_to_plan.py --script tests/scripts/social-anxiety-connection.txt --output output/social-anxiety-plan.json --require-groq
+          python html_motion_renderer.py --script output/social-anxiety-plan.json --output output/social-anxiety-connection.mp4 --renderer illustrated
+          test -s output/social-anxiety-connection.mp4
+          python -c "import json; a=json.load(open('output/city-water-treatment-plan.json')); b=json.load(open('output/social-anxiety-plan.json')); sa=[(s.get('visual',{}).get('description'),s.get('visual',{}).get('elements')) for s in a['scenes']]; sb=[(s.get('visual',{}).get('description'),s.get('visual',{}).get('elements')) for s in b['scenes']]; assert a.get('planning_mode')=='groq' and b.get('planning_mode')=='groq'; assert sa != sb, 'Unrelated scripts produced identical visual compositions'; assert len({json.dumps(x,sort_keys=True) for x in sa+sb}) > 2, 'Visual scene diversity is too low'; print('PASS: unrelated scripts generated distinct AI-authored compositions')"
           ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,r_frame_rate -of json output/city-water-treatment.mp4
       - name: Render articulated rig regression
         run: |
@@ -46,6 +50,8 @@ jobs:
           name: html-motion-studio-proof
           path: |
             output/city-water-treatment.mp4
+            output/social-anxiety-connection.mp4
+            output/social-anxiety-plan.json
             output/city-water-treatment.html
             output/city-water-treatment-plan.json
             output/html-cartoon-rig-demo.mp4
