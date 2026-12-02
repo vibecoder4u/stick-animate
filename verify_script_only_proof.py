@@ -12,7 +12,24 @@ assert meta.get("provider") == "groq", f"Expected live Groq planning, got {meta.
 assert meta.get("creative_mode") == "ai", f"Expected AI creative mode, got {meta.get('creative_mode')!r}"
 assert meta.get("api_requests") == 2, f"Expected separate script and visual-concept requests, got {meta.get('api_requests')!r}"
 scenes = plan.get("scenes", [])
-assert len(scenes) >= 1, "Groq returned no scenes"
+assert len(scenes) >= 15, f"Long narrative collapsed into only {len(scenes)} scenes; expected at least 15 story-led shots"
+script = Path("proof-inputs/script-only-psychology.txt").read_text(encoding="utf-8")
+expected_names = set(re.findall(r"\b([A-Z][a-z]+)\s+is\s+\d{1,2}\b", script))
+expected_names.update(re.findall(r"\b(?:Twelve|Thirteen|Fourteen|Ten|Eleven|Nine|Eight|Seven|Six|Five|Four|Three|Two|One)-year-old\s+([A-Z][a-z]+)\b", script))
+actor_names = set()
+for scene in scenes:
+    actors = list(scene.get("actors") or [])
+    if scene.get("actor"):
+        actors.append(scene["actor"])
+    for actor in actors:
+        if isinstance(actor, dict) and actor.get("name"):
+            actor_names.add(str(actor["name"]).strip())
+missing = sorted(name for name in expected_names if name.lower() not in {n.lower() for n in actor_names})
+assert not missing, f"Named people missing from drawable actor manifests: {missing}"
+narrated = [scene for scene in scenes if str(scene.get("narration", scene.get("voiceover", ""))).strip()]
+assert len(narrated) >= int(len(scenes) * 0.75), "Most shots lack a matching narration excerpt; cannot verify visual/narration alignment"
+descriptions = [str(scene.get("description", "")).strip().lower() for scene in scenes]
+assert len(set(descriptions)) >= int(len(scenes) * 0.8), "Storyboard repeats generic scene descriptions instead of following story beats"
 overlays = [item for scene in scenes for item in scene.get("visual_overlays", [])]
 custom_designs = [item for item in overlays if isinstance(item.get("visual_design") or item.get("drawing_blueprint"), dict)]
 assert custom_designs, "Groq did not invent any new vector concepts in its scene plan"
