@@ -30,12 +30,12 @@ jobs:
           python -m unittest discover -s tests -p test_html_motion_renderer.py -v
       - name: Render HTML psychology animation
         run: |
-          python html_motion_renderer.py --script tests/fixtures/html_motion_attention_trap.json --output output/html-motion-attention-trap.mp4
+          python html_motion_renderer.py --script tests/fixtures/html_motion_attention_trap.json --output output/html-motion-attention-trap.mp4 --renderer illustrated
           test -s output/html-motion-attention-trap.mp4
           ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,r_frame_rate -of json output/html-motion-attention-trap.mp4
       - name: Render three-character articulated cartoon proof
         run: |
-          python html_motion_renderer.py --script tests/fixtures/html_cartoon_rig_demo.json --output output/html-cartoon-rig-demo.mp4
+          python html_motion_renderer.py --script tests/fixtures/html_cartoon_rig_demo.json --output output/html-cartoon-rig-demo.mp4 --renderer illustrated
           test -s output/html-cartoon-rig-demo.mp4
           ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,r_frame_rate -of json output/html-cartoon-rig-demo.mp4
       - uses: actions/upload-artifact@v4
