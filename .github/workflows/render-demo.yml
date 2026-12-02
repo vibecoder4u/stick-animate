@@ -52,6 +52,7 @@ jobs:
       - name: Run engine tests
         run: python -m unittest discover -s tests -v
 
+      # Run against the latest branch head so the long-form story and fidelity gate are tested together.
       - name: Syntax-check script fidelity gate
         if: github.event_name == 'pull_request'
         run: python -m py_compile production_agents.py verify_script_only_proof.py
