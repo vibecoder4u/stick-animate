@@ -19,7 +19,7 @@ class FreeLLM:
         self.api_key = os.getenv("GROQ_API_KEY", "").strip()
         self.model = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
         self.endpoint = os.getenv("LLM_BASE_URL", "https://api.groq.com/openai/v1/chat/completions")
-        self.max_completion_tokens = max(256, int(os.getenv("GROQ_MAX_COMPLETION_TOKENS", "1500")))
+        self.max_completion_tokens = max(256, int(os.getenv("GROQ_MAX_COMPLETION_TOKENS", "4096")))
 
     @property
     def available(self) -> bool:
@@ -76,6 +76,25 @@ class FreeLLM:
                     detail = exc.read(2000).decode("utf-8", errors="replace").strip()
                     if exc.code == 429:
                         record_rate_limit()
+                    # Groq JSON mode can reject a truncated document with HTTP 400
+                    # instead of returning partial JSON. Retry that specific case
+                    # once with a larger completion budget; never parse or render
+                    # the incomplete response.
+                    if (exc.code == 400 and attempt < 2
+                            and "max completion tokens reached" in detail.lower()
+                            and int(payload["max_completion_tokens"]) < 8192):
+                        payload["max_completion_tokens"] = min(
+                            8192, int(payload["max_completion_tokens"]) * 2
+                        )
+                        body = json.dumps(
+                            payload, separators=(",", ":"), ensure_ascii=False
+                        ).encode("utf-8")
+                        before_request(
+                            len(body),
+                            max(1, (len(body) + 2) // 3)
+                            + int(payload["max_completion_tokens"]),
+                        )
+                        continue
                     if exc.code in (429, 500, 502, 503, 504) and attempt < 2:
                         retry = exc.headers.get("retry-after")
                         delay = float(retry) if retry and retry.replace(".", "", 1).isdigit() else min(30, 5 * (attempt + 1))
