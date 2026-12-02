@@ -54,7 +54,7 @@ class FreeLLM:
         self.api_key = os.getenv("GROQ_API_KEY", "").strip()
         self.model = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
         self.endpoint = os.getenv("LLM_BASE_URL", "https://api.groq.com/openai/v1/chat/completions")
-        self.max_completion_tokens = max(256, int(os.getenv("GROQ_MAX_COMPLETION_TOKENS", "2500")))
+        self.max_completion_tokens = max(256, int(os.getenv("GROQ_MAX_COMPLETION_TOKENS", "4200")))
 
     @property
     def available(self) -> bool:
@@ -95,7 +95,12 @@ class FreeLLM:
                         result = json.loads(response.read().decode("utf-8"))
                         record_response(result.get("usage"), response.headers, response.status)
                     write_metrics()
-                    content = result["choices"][0]["message"]["content"]
+                    choice = result["choices"][0]
+                    if choice.get("finish_reason") == "length":
+                        raise AgentUnavailable(
+                            f"Groq truncated JSON at {output_budget} completion tokens; increase the stage budget or reduce storyboard detail"
+                        )
+                    content = choice["message"]["content"]
                     return _parse_json_object(content)
                 except urllib.error.HTTPError as exc:
                     detail = exc.read(2000).decode("utf-8", errors="replace").strip()
