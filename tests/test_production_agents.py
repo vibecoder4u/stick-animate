@@ -38,7 +38,7 @@ class ProductionAgentTests(unittest.TestCase):
         class ShortOutline:
             available = True
             model = "test-model"
-            def json_completion(self, system, user, temperature):
+            def json_completion(self, system, user, temperature, completion_tokens=None):
                 return {"title": "Alex and the Forest of Friends", "size": [1280, 720], "fps": 24,
                         "scenes": [
                             {"start": 0, "end": 3, "description": "Alex alone"},
