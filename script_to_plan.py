@@ -20,8 +20,7 @@ point, reach, push, look_back. Props: type,x,y. Use different compositions and
 environments when the script changes. Make the visuals literal and metaphorical where
 useful, but do not use decorative charts unless the narration calls for data. Avoid
 animals unless the script explicitly requires them. No captions that invent facts.
-Scenes must be contiguous and cover duration. 3-6 scenes for a short 20-30 second
-script. Keep actors large enough to read. Output valid JSON, no markdown."""
+Every scene MUST contain visual.elements with at least 8 meaningful SVG primitives. Draw a complete scene with background planes, depth layers, subjects, objects, lighting and diagrams on a 1280x720 canvas using pixel coordinates. Use visual.background and visual.gradients where useful, and groups with children for complex artwork. All meaningful props must be drawn in visual.elements. Never rely on renderer-selected backgrounds, stock motifs, fixed scene lists or topic keyword rules. Vary composition, palette, framing, silhouettes and visual grammar per narrative beat. Actors are optional; object-led scenes may contain no people. Choose scene count and duration from the script. Output valid JSON, no markdown."""
 def local_plan(text: str) -> dict:
     paragraphs=[re.sub(r"\s+"," ",p).strip() for p in re.split(r"\n\s*\n|(?<=[.!?])\s+(?=[A-Z])",text) if p.strip()]
     if len(paragraphs)<2: paragraphs=re.split(r"(?<=[.!?])\s+",text.strip())
