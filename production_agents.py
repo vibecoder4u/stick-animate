@@ -136,7 +136,7 @@ def _needs_original_visual_metaphor(story: str) -> bool:
              "motivation", "intelligence", "overthinking", "stress", "emotion",
              "decision", "freedom", "thought", "mind", "brain", "identity")
     lowered = story.lower()
-    return any(re.search(r"(?<!\\w)" + re.escape(term) + r"(?!\\w)", lowered) for term in terms)
+    return any(re.search(r"(?<!\w)" + re.escape(term) + r"(?!\w)", lowered) for term in terms)
 
 
 def _run_visual_concept_director(plan: dict[str, Any], story: str, llm: FreeLLM) -> int:
