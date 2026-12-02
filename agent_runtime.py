@@ -32,7 +32,7 @@ def _parse_json_object(content: str) -> dict[str, Any]:
             char = text[index]
             if in_string:
                 if escaped: escaped = False
-                elif char == "\\\\": escaped = True
+                elif char == "\\": escaped = True
                 elif char == '"': in_string = False
                 continue
             if char == '"': in_string = True
