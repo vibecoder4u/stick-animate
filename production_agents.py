@@ -172,12 +172,12 @@ def _plan_story_in_chunks(llm: FreeLLM, story: str, title: str, fps: int) -> dic
     system = (
         "You are a professional storyboard director. Return compact valid JSON only: "
         "{scenes:[...] ,assets:[]}. Plan ONLY the supplied script section, in its exact order. "
-        "Create 3-5 distinct shots for this section; never summarize multiple actions into one montage. "
+        "Create exactly 3 distinct shots for this section (2 only if it is very short); never summarize multiple actions into one montage. "
         "Each scene fields: start,end,environment,description,caption,narration,camera,shot_design,actors. "
         "Use local section timestamps starting at 0 with continuous timing. Narration must quote a short exact excerpt. "
         "Descriptions must show the literal action, person, setting, prop, recipient and visible emotion; understandable muted. "
         "Use named human actors from the cast list when they appear; each actor manifest needs name,species='human',"
-        "visual_description,visual_design,wardrobe,expression,scale,keyframes. Keep manifests concise and consistent. "
+        "visual_description,wardrobe,expression,scale,keyframes. Keep manifests tiny: 2 keyframes only, 1-2 visible actors per shot, no long prose. "
         "No animals replacing people, generic stock scenes or unrelated metaphors. Add only essential custom assets. "
         "Keep JSON very compact: no prose outside JSON, concise values, no redundant keys."
     )
@@ -191,7 +191,7 @@ def _plan_story_in_chunks(llm: FreeLLM, story: str, title: str, fps: int) -> dic
             "fps": fps, "canvas": [1280, 720],
             "continuity": "Continue the same people, clothing and visual style across sections."
         }, ensure_ascii=False, separators=(",", ":"))
-        part = llm.json_completion(system, user, 0.25, completion_tokens=1400)
+        part = llm.json_completion(system, user, 0.25, completion_tokens=2200)
         scenes = part.get("scenes")
         if not isinstance(scenes, list) or not scenes:
             raise ValueError(f"Storyboard section {index + 1}/{len(chunks)} returned no scenes")
