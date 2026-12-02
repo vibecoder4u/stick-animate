@@ -60,13 +60,17 @@ class FreeLLM:
     def available(self) -> bool:
         return bool(self.api_key)
 
-    def json_completion(self, system: str, user: str, temperature: float = 0.35) -> dict[str, Any]:
+    def json_completion(self, system: str, user: str, temperature: float = 0.35,
+                        completion_tokens: int | None = None) -> dict[str, Any]:
         if not self.available:
             raise AgentUnavailable("No GROQ_API_KEY configured")
+        output_budget = min(self.max_completion_tokens, max(256, int(
+            completion_tokens if completion_tokens is not None else self.max_completion_tokens
+        )))
         payload = {
             "model": self.model,
             "temperature": temperature,
-            "max_completion_tokens": self.max_completion_tokens,
+            "max_completion_tokens": output_budget,
             # GPT-OSS supports include_reasoning; reasoning_format is not
             # supported for this model family. Parse JSON locally rather than
             # relying on Groq constrained JSON decoding, which returned HTTP 400.
@@ -76,7 +80,7 @@ class FreeLLM:
         }
         body = json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
         try:
-            before_request(len(body), max(1, (len(body) + 2) // 3) + self.max_completion_tokens)
+            before_request(len(body), max(1, (len(body) + 2) // 3) + output_budget)
             # Retry only transient throttling/server errors, respecting server guidance.
             for attempt in range(3):
                 request = urllib.request.Request(
@@ -100,7 +104,7 @@ class FreeLLM:
                     if exc.code == 400 and "json_validate_failed" in detail and attempt == 0:
                         payload["temperature"] = 0.1
                         body = json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
-                        before_request(len(body), max(1, (len(body) + 2) // 3) + self.max_completion_tokens)
+                        before_request(len(body), max(1, (len(body) + 2) // 3) + output_budget)
                         continue
                     if exc.code in (429, 500, 502, 503, 504) and attempt < 2:
                         retry = exc.headers.get("retry-after")
