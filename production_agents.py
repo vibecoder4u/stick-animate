@@ -9,7 +9,7 @@ from scene_designer import design_story
 from capability_registry import capability_profile
 
 
-def _story_chunks(story: str, max_words: int = 110) -> list[str]:
+def _story_chunks(story: str, max_words: int = 35) -> list[str]:
     """Split a script into compact, ordered narrative units for bounded AI calls."""
     paragraphs = [p.strip() for p in story.splitlines() if p.strip()]
     if not paragraphs:
@@ -47,7 +47,7 @@ def _chunked_story_plan(llm: FreeLLM, story: str, title: str, fps: int,
     system = (
         "You are a professional 2D animation storyboard and motion director. "
         "Return ONLY one valid JSON object: {scenes:[...]}. Plan ONLY the supplied script section, "
-        "not the whole story. This section is one authored paragraph (or a continuation of an unusually long paragraph): create at least one dedicated scene that visibly covers its actual event; preferably create 2-3 distinct shots when it contains multiple consequential actions or reactions. Never collapse several events into one summary shot or add generic filler. "
+        "not the whole story. This section is one authored paragraph (or a continuation of an unusually long paragraph): create EXACTLY ONE concise scene for this section. Each section is deliberately short; do not create multiple shots in one response. Never collapse events from different sections or add generic filler. "
         "Keep recurring characters visually consistent with the continuity note. Do not invent events. "
         "Each scene: start,end,environment,description,caption,camera,shot_design,actors,props,visual_overlays. "
         "Each actor: name,species,visual_description,visual_design,scale,accent_rgb,wardrobe,expression,keyframes. "
@@ -59,7 +59,7 @@ def _chunked_story_plan(llm: FreeLLM, story: str, title: str, fps: int,
         "For an unsupported species include a compact anatomy-aware visual_design blueprint; never substitute a human. "
         "Do not claim dynamic backgrounds except these supported environments: " + ", ".join(animated_backgrounds) + ". "
         "Native species: " + ", ".join(native_species) + ". Canvas 1280x720; use renderer-supported vector/local assets only. "
-        "Keep JSON compact but complete; no markdown."
+        "Keep JSON extremely compact: one scene only, actors array, props array, visual_overlays array (empty unless essential), camera object and shot_design object. No assets unless an indispensable unique object is required. No prose outside JSON."
     )
     for index, chunk in enumerate(chunks, 1):
         user = (
