@@ -12,7 +12,7 @@ Convert the supplied narration into a coherent visual story. Invent scene-specif
 visuals; do not reuse a fixed sequence or force a recurring setting. Return ONLY JSON
 with keys title, duration, fps, scenes. Each scene: start, end, section, headline,
 narration, environment (short natural-language setting), actors (array), props (array),
-camera {zoom_start,zoom_end,pan}, visual {type,description}. Each actor: id, x,y,
+camera {zoom_start,zoom_end,pan}, visual {type,description,elements}. elements is a scene-specific list of generic SVG primitives: shape rect/circle/ellipse/path/line/text, x,y,width,height,radius,rx,ry,d,text,fill,stroke,stroke_width,font_size,opacity,rotation,scale,motion {from_x,to_x,from_y,to_y,from_scale,to_scale}. Compose original diagrams, machines, architecture, objects and visual metaphors from these primitives; do not choose from a fixed scene list. Each actor: id, x,y,
 scale, facing, shirt_color,pants_color,skin_color,hair_color,expression,keyframes.
 Coordinates x/y may be normalized 0..1 or pixels. keyframes use t 0..1, x,y,pose,
 expression,facing. Use only available generic poses: idle, walk, run, jump, wave,
