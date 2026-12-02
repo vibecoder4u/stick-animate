@@ -18,11 +18,18 @@ def _validate_plan(plan: dict[str, Any], duration: float | None = None, fps: int
         words = re.findall(r"[a-z0-9']+", story.lower())
         scene_count = len(plan["scenes"])
         paragraphs = [part.strip() for part in story.splitlines() if part.strip()]
-        if len(paragraphs) > 1 and scene_count < len(paragraphs):
-            raise ValueError(
-                f"Story coverage incomplete: {len(paragraphs)} script paragraphs require at least "
-                f"{len(paragraphs)} scenes; planner returned {scene_count}."
-            )
+        # Long scripts commonly use one paragraph per sentence/beat. Requiring
+        # one shot per paragraph explodes the storyboard and defeats chunking.
+        # Preserve full coverage for short scripts; for long scripts require
+        # at least 45% of paragraph beats, with a 15-shot floor below.
+        if len(paragraphs) > 1:
+            paragraph_floor = len(paragraphs) if len(paragraphs) <= 8 else math.ceil(len(paragraphs) * 0.45)
+            required_paragraph_scenes = max(3, paragraph_floor)
+            if scene_count < required_paragraph_scenes:
+                raise ValueError(
+                    f"Story coverage incomplete: {len(paragraphs)} script paragraphs require at least "
+                    f"{required_paragraph_scenes} distinct scenes; planner returned {scene_count}."
+                )
         if len(words) >= 40:
             required_scenes = max(8, math.ceil(min(len(beats), 24) * 0.45))
             if scene_count < required_scenes:
@@ -146,7 +153,7 @@ def _validate_plan(plan: dict[str, Any], duration: float | None = None, fps: int
 
 def _split_story_chunks(story: str, max_words: int = 115) -> list[str]:
     """Split long scripts into small ordered units so no single Groq response must hold the whole film."""
-    sentences = [part.strip() for part in re.split(r"(?<=[.!?])\\s+", story.strip()) if part.strip()]
+    sentences = [part.strip() for part in re.split(r"(?<=[.!?])\s+", story.strip()) if part.strip()]
     chunks: list[str] = []
     current: list[str] = []
     count = 0
