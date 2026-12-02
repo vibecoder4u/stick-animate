@@ -7,7 +7,7 @@ class HtmlMotionTests(unittest.TestCase):
  def test_demo_plan_and_browser_timeline(self):
   p=load_plan(ROOT/"fixtures"/"html_motion_attention_trap.json")
   self.assertEqual(p["fps"],30)
-  self.assertIn("window.renderAt",TEMPLATE)
+  self.assertIn("__RUNTIME__",TEMPLATE)
   self.assertEqual(len(p["scenes"]),4)
  def test_three_character_rig_fixture_and_expression_library(self):
   root=Path(__file__).resolve().parents[1]
