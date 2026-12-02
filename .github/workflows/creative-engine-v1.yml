@@ -1,0 +1,47 @@
+name: Creative Engine v1 CI
+
+on:
+  push:
+    branches: [feature/creative-production-engine-v1]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install render dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg espeak-ng
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+      - name: Run unit and regression tests
+        run: python -m unittest discover -s tests -v
+      - name: Render deterministic 2.5D regression video
+        env:
+          STICK_ANIMATE_OFFLINE_AUDIO: "1"
+        run: |
+          python stick_animate.py --script tests/fixtures/2_5d_beach_demo.json --output output/creative-engine-ci.mp4
+          test -s output/creative-engine-ci.mp4
+      - name: Inspect rendered output
+        run: |
+          python video_quality_gate.py --video output/creative-engine-ci.mp4 --report output/creative-engine-ci-quality.json
+      - name: Upload video and QA report
+        uses: actions/upload-artifact@v4
+        with:
+          name: creative-engine-v1-regression-proof
+          path: |
+            output/creative-engine-ci.mp4
+            output/creative-engine-ci-quality.json
+          if-no-files-found: error
+          retention-days: 14
