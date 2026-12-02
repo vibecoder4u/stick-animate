@@ -19,17 +19,20 @@ class HtmlMotionTests(unittest.TestCase):
    self.assertIn(expression+":[",runtime)
   self.assertEqual(len(fixture["scenes"][0]["actors"]),3)
   self.assertEqual(fixture["fps"],24)
- def test_illustrated_runtime_is_default_quality_path(self):
+ def test_both_runtimes_are_available_and_default_is_explicit(self):
   root=Path(__file__).resolve().parents[1]
-  runtime=(root/"illustrated_scene_runtime.js").read_text(encoding="utf-8")
+  illustrated=(root/"illustrated_scene_runtime.js").read_text(encoding="utf-8")
+  legacy=(root/"html_motion_runtime.js").read_text(encoding="utf-8")
   renderer=(root/"html_motion_renderer.py").read_text(encoding="utf-8")
-  self.assertIn("function character",runtime)
-  self.assertIn("function backdrop",runtime)
-  self.assertIn("function addProp",runtime)
-  self.assertIn('default="illustrated"',renderer)
+  self.assertIn("function character",illustrated)
+  self.assertIn("function backdrop",illustrated)
+  self.assertIn("function addProp",illustrated)
+  self.assertIn("hair_color",illustrated)
+  self.assertIn("shirt_color",illustrated)
+  self.assertIn("function actorRig",legacy)
+  self.assertIn('renderer="legacy"',renderer)
   self.assertIn('choices=("illustrated","legacy")',renderer)
-  self.assertIn("hair_color",runtime)
-  self.assertIn("shirt_color",runtime)
+  self.assertIn('ILLUSTRATED_RUNTIME if renderer=="illustrated" else RUNTIME',renderer)
  def test_rejects_timeline_gap(self):
   f=ROOT/"fixtures"/"_invalid_temp.json"
   f.write_text(json.dumps({"duration":4,"fps":30,"scenes":[{"start":0,"end":1},{"start":2,"end":4}]}))
