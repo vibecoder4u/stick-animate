@@ -33,11 +33,18 @@ jobs:
           python html_motion_renderer.py --script tests/fixtures/html_motion_attention_trap.json --output output/html-motion-attention-trap.mp4
           test -s output/html-motion-attention-trap.mp4
           ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,r_frame_rate -of json output/html-motion-attention-trap.mp4
+      - name: Render three-character articulated cartoon proof
+        run: |
+          python html_motion_renderer.py --script tests/fixtures/html_cartoon_rig_demo.json --output output/html-cartoon-rig-demo.mp4
+          test -s output/html-cartoon-rig-demo.mp4
+          ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,r_frame_rate -of json output/html-cartoon-rig-demo.mp4
       - uses: actions/upload-artifact@v4
         with:
           name: html-motion-studio-proof
           path: |
             output/html-motion-attention-trap.mp4
-            output/html-motion-attention-trap.html\n            output/html-cartoon-rig-demo.mp4\n            output/html-cartoon-rig-demo.html
+            output/html-motion-attention-trap.html
+            output/html-cartoon-rig-demo.mp4
+            output/html-cartoon-rig-demo.html
           if-no-files-found: error
           retention-days: 30
