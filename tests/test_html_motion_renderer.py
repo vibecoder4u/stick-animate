@@ -34,6 +34,12 @@ class HtmlMotionTests(unittest.TestCase):
   self.assertIn('default="illustrated"',renderer)
   self.assertIn('choices=("illustrated","legacy")',renderer)
   self.assertIn('ILLUSTRATED_RUNTIME if renderer=="illustrated" else RUNTIME',renderer)
+ def test_illustrated_character_has_articulated_limbs_and_facial_controls(self):
+  root=Path(__file__).resolve().parents[1]
+  runtime=(root/"illustrated_scene_runtime.js").read_text(encoding="utf-8")
+  for feature in ("function leg(side)","function arm(side)","const knee=E(","const elbow=E(","const wrist=E(","const brows=[","const eyes=[]","r.leftArm.elbow.setAttribute","r.rightLeg.knee.setAttribute","r.eyes.forEach"):
+   self.assertIn(feature,runtime)
+  self.assertNotIn("r.legL.setAttribute",runtime)
  def test_rejects_timeline_gap(self):
   f=ROOT/"fixtures"/"_invalid_temp.json"
   f.write_text(json.dumps({"duration":4,"fps":30,"scenes":[{"start":0,"end":1},{"start":2,"end":4}]}))
