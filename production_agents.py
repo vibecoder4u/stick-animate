@@ -217,7 +217,8 @@ def _plan_story_in_chunks(llm: FreeLLM, story: str, title: str, fps: int) -> dic
             unique_assets.setdefault(key, asset)
     return {"title": title, "size": [1280, 720], "fps": fps,
             "duration": round(cursor, 3), "scenes": all_scenes,
-            "assets": list(unique_assets.values())}
+            "assets": list(unique_assets.values()),
+            "design_metadata": {"storyboard_requests": len(chunks)}}
 
 def _needs_original_visual_metaphor(story: str) -> bool:
     terms = ("attention", "anxiety", "memory", "fear", "loneliness", "trust",
@@ -322,12 +323,21 @@ def design_production(story: str, duration: float | None = None, title: str = "U
         # Chunking is deliberate: a single 500-word storyboard repeatedly hit Groq's
         # completion ceiling. Each response now covers one ordered script section.
         plan = _plan_story_in_chunks(llm, story, title, fps)
+        if duration_mode == "strict":
+            natural = float(plan.get("duration") or 0)
+            if natural <= 0:
+                raise ValueError("Chunked storyboard returned no positive duration")
+            scale = float(duration) / natural
+            for scene in plan["scenes"]:
+                scene["start"] = round(float(scene["start"]) * scale, 3)
+                scene["end"] = round(float(scene["end"]) * scale, 3)
+        storyboard_requests = int(plan.get("design_metadata", {}).get("storyboard_requests", 1))
         _validate_plan(plan, duration, fps, duration_mode, story)
         custom_concepts = _run_visual_concept_director(plan, story, llm)
         plan["design_metadata"].update({"designer": "groq-script-planner+visual-concept-director-v1",
-            "pipeline": "groq-script-plan->groq-visual-concepts->local-artwork-compiler->renderer",
+            "pipeline": "groq-chunked-script-plan->groq-visual-concepts->local-artwork-compiler->renderer",
             "provider": "groq", "model": llm.model, "creative_mode": "ai",
-            "scene_count": len(plan["scenes"]), "api_requests": 2,
+            "scene_count": len(plan["scenes"]), "api_requests": storyboard_requests + 1,
             "custom_visual_concepts": custom_concepts,
             "capability_registry_version": capabilities["schema_version"],
             "capability_profile": capabilities, "capability_warnings": []})
