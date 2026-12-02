@@ -1,0 +1,12 @@
+{
+ "title":"HTML Cartoon Rig — Three Character Test","duration":8,"fps":24,
+ "scenes":[
+  {"start":0,"end":4,"environment":"forest","section":"A TEAM APPROACHES","headline":"Three characters move through one shared scene","narration":"Aarav walks forward while Meera waves and Kabir watches.","actors":[
+   {"id":"aarav","name":"Aarav","species":"human","scale":1,"shirt_color":"#4d91ad","hair_color":"#29252b","expression":"happy","keyframes":[{"t":0,"x":330,"y":600,"pose":"walk","facing":"right","expression":"happy"},{"t":1,"x":520,"y":600,"pose":"walk","facing":"right","expression":"happy"}]},
+   {"id":"meera","name":"Meera","species":"human","scale":0.96,"shirt_color":"#bd765d","hair_color":"#3b2928","keyframes":[{"t":0,"x":690,"y":600,"pose":"wave","facing":"left","expression":"happy"},{"t":1,"x":690,"y":600,"pose":"wave","facing":"left","expression":"laughing"}]},
+   {"id":"kabir","name":"Kabir","species":"human","scale":1.04,"shirt_color":"#718c63","hair_color":"#29252b","keyframes":[{"t":0,"x":990,"y":600,"pose":"idle","facing":"left","expression":"confused"},{"t":1,"x":930,"y":600,"pose":"look_back","facing":"left","expression":"surprised"}]}]},
+  {"start":4,"end":8,"environment":"village","section":"A QUICK REACTION","headline":"Expressions and actions change over time","narration":"Aarav turns, Meera reaches out, and Kabir reacts in surprise.","actors":[
+   {"id":"aarav","name":"Aarav","species":"human","scale":1,"shirt_color":"#4d91ad","hair_color":"#29252b","keyframes":[{"t":0,"x":520,"y":600,"pose":"turn","facing":"right","expression":"neutral"},{"t":1,"x":560,"y":600,"pose":"idle","facing":"left","expression":"surprised"}]},
+   {"id":"meera","name":"Meera","species":"human","scale":0.96,"shirt_color":"#bd765d","hair_color":"#3b2928","keyframes":[{"t":0,"x":690,"y":600,"pose":"reach","facing":"left","expression":"confused"},{"t":1,"x":720,"y":600,"pose":"reach","facing":"left","expression":"happy"}]},
+   {"id":"kabir","name":"Kabir","species":"human","scale":1.04,"shirt_color":"#718c63","hair_color":"#29252b","keyframes":[{"t":0,"x":930,"y":600,"pose":"idle","facing":"left","expression":"surprised"},{"t":1,"x":870,"y":600,"pose":"walk","facing":"left","expression":"happy"}]}]}
+ ]}
