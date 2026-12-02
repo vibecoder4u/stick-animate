@@ -10,13 +10,13 @@ plan = json.loads(plan_path.read_text(encoding="utf-8"))
 meta = plan.get("design_metadata", {})
 assert meta.get("provider") == "groq", f"Expected live Groq planning, got {meta.get('provider')!r}"
 assert meta.get("creative_mode") == "ai", f"Expected AI creative mode, got {meta.get('creative_mode')!r}"
-assert meta.get("api_requests") == 1, f"Expected exactly one planning request, got {meta.get('api_requests')!r}"
+assert meta.get("api_requests") == 2, f"Expected separate script and visual-concept requests, got {meta.get('api_requests')!r}"
 scenes = plan.get("scenes", [])
 assert len(scenes) >= 1, "Groq returned no scenes"
 overlays = [item for scene in scenes for item in scene.get("visual_overlays", [])]
 custom_designs = [item for item in overlays if isinstance(item.get("visual_design") or item.get("drawing_blueprint"), dict)]
 assert custom_designs, "Groq did not invent any new vector concepts in its scene plan"
-print(f"Groq created {len(scenes)} scenes, {len(overlays)} overlays and {len(custom_designs)} custom vector blueprints.")
+print(f"Groq used two focused planning stages and created {len(scenes)} scenes, {len(overlays)} overlays and {len(custom_designs)} custom vector blueprints.")
 
 manifest_path = root / "visual-library-manifest.json"
 manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
